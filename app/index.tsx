@@ -16,7 +16,10 @@ import Animated, {
   FadeInDown,
   FadeInUp,
 } from "react-native-reanimated";
+import { Image } from "expo-image";
 import Colors from "@/constants/colors";
+
+const rivaLogo = require("@/assets/images/riva-logo.jpg");
 
 const { width } = Dimensions.get("window");
 
@@ -98,13 +101,8 @@ export default function HomeScreen() {
       >
         <View style={[styles.headerContent, { paddingTop: topInset + 20 }]}>
           <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoContainer}>
-            <View style={styles.logoCircle}>
-              <MaterialCommunityIcons name="shopping" size={36} color={Colors.light.primary} />
-            </View>
+            <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
           </Animated.View>
-          <Animated.Text entering={FadeInUp.delay(200).springify()} style={styles.brandName}>
-            Riva
-          </Animated.Text>
           <Animated.Text entering={FadeInUp.delay(300).springify()} style={styles.brandTagline}>
             For Online Shopping
           </Animated.Text>
@@ -154,19 +152,10 @@ const styles = StyleSheet.create({
   logoContainer: {
     marginBottom: 12,
   },
-  logoCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: "rgba(255, 255, 255, 0.95)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandName: {
-    fontSize: 36,
-    fontFamily: "Poppins_700Bold",
-    color: Colors.light.textLight,
-    letterSpacing: 2,
+  logoImage: {
+    width: 110,
+    height: 110,
+    borderRadius: 55,
   },
   brandTagline: {
     fontSize: 15,

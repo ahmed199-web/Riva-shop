@@ -1,0 +1,77 @@
+# Riva Shopping
+
+## Overview
+
+Riva Shopping is a mobile-first e-commerce/shopping management app built with Expo (React Native) and an Express.js backend. The app provides features for tracking orders, viewing latest orders, managing direct sales listings (with image uploads), and contacting the business through social media links. It uses a purple-themed UI with Poppins fonts, animations, and haptic feedback. The app targets iOS, Android, and web platforms.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend (Expo / React Native)
+- **Framework**: Expo SDK 54 with React Native 0.81, using the new architecture (`newArchEnabled: true`)
+- **Routing**: Expo Router (file-based routing) with typed routes. Screens are defined as files in the `app/` directory:
+  - `index.tsx` — Home screen with menu navigation
+  - `track-orders.tsx` — Order tracking with tracking number input and simulated step progress
+  - `latest-orders.tsx` — Grid display of latest orders with image upload capability
+  - `direct-sales.tsx` — Grid display of direct sale items with image upload capability
+  - `contact.tsx` — Social media links (Facebook, Instagram, WhatsApp)
+- **State Management**: React Query (`@tanstack/react-query`) for server state; React `useState` for local state
+- **Local Storage**: `@react-native-async-storage/async-storage` is used for persisting order and sales data locally on device
+- **UI Libraries**: 
+  - `expo-linear-gradient` for gradient backgrounds
+  - `react-native-reanimated` for animations (FadeInDown, FadeInUp, springify)
+  - `expo-haptics` for haptic feedback on button presses
+  - `expo-image` for optimized image rendering
+  - `expo-image-picker` for selecting images from device
+  - `react-native-gesture-handler` and `react-native-keyboard-controller` for gesture and keyboard handling
+- **Fonts**: Poppins (Regular, Medium, SemiBold, Bold) via `@expo-google-fonts/poppins`
+- **Design System**: Centralized color constants in `constants/colors.ts` using a purple theme palette
+- **Error Handling**: Custom `ErrorBoundary` class component with `ErrorFallback` UI
+
+### Backend (Express.js)
+- **Runtime**: Node.js with TypeScript (compiled via `tsx` in dev, `esbuild` for production builds)
+- **Server**: Express 5 with a custom CORS setup that dynamically allows Replit domains and localhost origins
+- **API Pattern**: Routes registered in `server/routes.ts`, prefixed with `/api`. Currently minimal — the route file creates an HTTP server but has no application routes defined yet
+- **Storage Layer**: Abstracted via `IStorage` interface in `server/storage.ts`. Currently uses `MemStorage` (in-memory Map), but the interface is designed to be swapped for database-backed storage
+- **Static Serving**: In production, the server serves the Expo web build from a `dist/` directory. A landing page template exists at `server/templates/landing-page.html`
+
+### Database
+- **ORM**: Drizzle ORM configured for PostgreSQL
+- **Schema**: Defined in `shared/schema.ts` — currently has a `users` table with `id` (UUID), `username`, and `password` fields
+- **Validation**: `drizzle-zod` generates Zod schemas from Drizzle table definitions for insert validation
+- **Migrations**: Drizzle Kit configured to output migrations to `./migrations` directory. Use `npm run db:push` to push schema changes
+- **Connection**: Requires `DATABASE_URL` environment variable for PostgreSQL connection
+- **Note**: The storage layer currently uses in-memory storage (`MemStorage`), not the database. The database infrastructure is set up but not yet wired into the routes
+
+### Shared Code
+- The `shared/` directory contains code shared between frontend and backend (schema definitions, types)
+- Path aliases configured: `@/*` maps to root, `@shared/*` maps to `./shared/*`
+
+### Build & Deployment
+- **Dev mode**: Two processes run together — Expo dev server (`expo:dev`) and Express server (`server:dev`)
+- **Production build**: Custom build script at `scripts/build.js` handles Expo static web export, then `server:build` bundles the server with esbuild
+- **Production run**: `server:prod` runs the bundled server which serves both the API and the static Expo web build
+- **Proxy**: In development, `http-proxy-middleware` is used to proxy requests between the Expo dev server and Express backend
+
+## External Dependencies
+
+### Required Services
+- **PostgreSQL Database**: Required for Drizzle ORM. Needs `DATABASE_URL` environment variable. Used for user data persistence (schema defined but not yet fully integrated)
+
+### Key NPM Packages
+- **expo** (~54.0.27) — Core mobile framework
+- **express** (^5.0.1) — Backend HTTP server
+- **drizzle-orm** (^0.39.3) + **pg** (^8.16.3) — Database ORM and PostgreSQL driver
+- **@tanstack/react-query** (^5.83.0) — Async state management
+- **zod** + **drizzle-zod** — Schema validation
+- **patch-package** — Applied via postinstall for dependency patches
+
+### Environment Variables
+- `DATABASE_URL` — PostgreSQL connection string (required for database operations)
+- `EXPO_PUBLIC_DOMAIN` — Public domain for API calls from the frontend
+- `REPLIT_DEV_DOMAIN` — Replit development domain (auto-set by Replit)
+- `REPLIT_DOMAINS` — Comma-separated list of Replit domains for CORS
+- `REPLIT_INTERNAL_APP_DOMAIN` — Replit deployment domain
