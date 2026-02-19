@@ -104,7 +104,7 @@ export default function HomeScreen() {
             <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
           </Animated.View>
           <Animated.Text entering={FadeInUp.delay(300).springify()} style={styles.brandTagline}>
-            For Online Shopping
+            Riva Shop
           </Animated.Text>
         </View>
         <View style={styles.headerCurve} />
