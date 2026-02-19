@@ -1,0 +1,220 @@
+import React from "react";
+import {
+  StyleSheet,
+  Text,
+  View,
+  Pressable,
+  Platform,
+  Dimensions,
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons, MaterialCommunityIcons, Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import Animated, {
+  FadeInDown,
+  FadeInUp,
+} from "react-native-reanimated";
+import Colors from "@/constants/colors";
+
+const { width } = Dimensions.get("window");
+
+interface MenuButtonProps {
+  icon: React.ReactNode;
+  label: string;
+  subtitle: string;
+  onPress: () => void;
+  index: number;
+}
+
+function MenuButton({ icon, label, subtitle, onPress, index }: MenuButtonProps) {
+  const handlePress = () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    onPress();
+  };
+
+  return (
+    <Animated.View entering={FadeInDown.delay(200 + index * 100).springify()}>
+      <Pressable
+        onPress={handlePress}
+        style={({ pressed }) => [
+          styles.menuButton,
+          { transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.9 : 1 },
+        ]}
+      >
+        <View style={styles.menuIconContainer}>{icon}</View>
+        <View style={styles.menuTextContainer}>
+          <Text style={styles.menuLabel}>{label}</Text>
+          <Text style={styles.menuSubtitle}>{subtitle}</Text>
+        </View>
+        <Feather name="chevron-right" size={20} color={Colors.light.primaryLight} />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
+  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
+
+  const menuItems = [
+    {
+      icon: <MaterialCommunityIcons name="truck-delivery-outline" size={26} color={Colors.light.textLight} />,
+      label: "Track Customer Orders",
+      subtitle: "Track shipments from China to Iraq",
+      route: "/track-orders" as const,
+    },
+    {
+      icon: <Ionicons name="receipt-outline" size={26} color={Colors.light.textLight} />,
+      label: "Latest Orders",
+      subtitle: "View most recent customer orders",
+      route: "/latest-orders" as const,
+    },
+    {
+      icon: <MaterialCommunityIcons name="shopping-outline" size={26} color={Colors.light.textLight} />,
+      label: "Direct Sales",
+      subtitle: "Browse items available for purchase",
+      route: "/direct-sales" as const,
+    },
+    {
+      icon: <Ionicons name="chatbubbles-outline" size={26} color={Colors.light.textLight} />,
+      label: "Contact Us",
+      subtitle: "Reach us on social media",
+      route: "/contact" as const,
+    },
+  ];
+
+  return (
+    <View style={styles.container}>
+      <LinearGradient
+        colors={[Colors.light.gradientStart, Colors.light.gradientEnd]}
+        style={styles.headerGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <View style={[styles.headerContent, { paddingTop: topInset + 20 }]}>
+          <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoContainer}>
+            <View style={styles.logoCircle}>
+              <MaterialCommunityIcons name="shopping" size={36} color={Colors.light.primary} />
+            </View>
+          </Animated.View>
+          <Animated.Text entering={FadeInUp.delay(200).springify()} style={styles.brandName}>
+            Riva
+          </Animated.Text>
+          <Animated.Text entering={FadeInUp.delay(300).springify()} style={styles.brandTagline}>
+            For Online Shopping
+          </Animated.Text>
+        </View>
+        <View style={styles.headerCurve} />
+      </LinearGradient>
+
+      <View style={[styles.menuContainer, { paddingBottom: bottomInset + 16 }]}>
+        {menuItems.map((item, index) => (
+          <MenuButton
+            key={item.route}
+            icon={item.icon}
+            label={item.label}
+            subtitle={item.subtitle}
+            onPress={() => router.push(item.route)}
+            index={index}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
+  headerGradient: {
+    paddingBottom: 40,
+    position: "relative",
+  },
+  headerContent: {
+    alignItems: "center",
+    paddingBottom: 30,
+  },
+  headerCurve: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 30,
+    backgroundColor: Colors.light.background,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+  },
+  logoContainer: {
+    marginBottom: 12,
+  },
+  logoCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "rgba(255, 255, 255, 0.95)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brandName: {
+    fontSize: 36,
+    fontFamily: "Poppins_700Bold",
+    color: Colors.light.textLight,
+    letterSpacing: 2,
+  },
+  brandTagline: {
+    fontSize: 15,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255, 255, 255, 0.85)",
+    marginTop: 2,
+  },
+  menuContainer: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    gap: 14,
+  },
+  menuButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    padding: 18,
+    shadowColor: Colors.light.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  menuIconContainer: {
+    width: 50,
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: Colors.light.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 14,
+  },
+  menuTextContainer: {
+    flex: 1,
+  },
+  menuLabel: {
+    fontSize: 16,
+    fontFamily: "Poppins_600SemiBold",
+    color: Colors.light.text,
+  },
+  menuSubtitle: {
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
+    color: Colors.light.textSecondary,
+    marginTop: 2,
+  },
+});
