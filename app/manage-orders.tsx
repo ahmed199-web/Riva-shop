@@ -18,17 +18,11 @@ import { Ionicons, MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import Colors from "@/constants/colors";
+import { getColors } from "@/constants/colors";
+import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { t } from "@/constants/translations";
 
 const STORAGE_KEY = "riva_tracked_orders";
-
-const STATUS_STEPS = [
-  { key: 0, label: "Order Placed", icon: "checkmark-circle" },
-  { key: 1, label: "Shipped from China", icon: "cube-outline" },
-  { key: 2, label: "In Transit", icon: "airplane-outline" },
-  { key: 3, label: "Arrived in Iraq", icon: "flag-outline" },
-  { key: 4, label: "Out for Delivery", icon: "bicycle-outline" },
-];
 
 export interface TrackedOrder {
   id: string;
@@ -43,6 +37,17 @@ export default function ManageOrdersScreen() {
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === "web" ? 67 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
+
+  const { language, isDark } = useAppSettings();
+  const colors = getColors(isDark);
+
+  const STATUS_STEPS = [
+    { key: 0, label: t("orderPlaced", language), icon: "checkmark-circle" },
+    { key: 1, label: t("shippedFromChina", language), icon: "cube-outline" },
+    { key: 2, label: t("inTransit", language), icon: "airplane-outline" },
+    { key: 3, label: t("arrivedInIraq", language), icon: "flag-outline" },
+    { key: 4, label: t("outForDelivery", language), icon: "bicycle-outline" },
+  ];
 
   const [orders, setOrders] = useState<TrackedOrder[]>([]);
   const [trackingNumber, setTrackingNumber] = useState("");
@@ -135,10 +140,10 @@ export default function ManageOrdersScreen() {
   };
 
   const handleDelete = (id: string) => {
-    Alert.alert("Delete Order", "Are you sure you want to delete this order?", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("deleteOrder", language), t("confirmDelete", language), [
+      { text: t("cancel", language), style: "cancel" },
       {
-        text: "Delete",
+        text: t("delete", language),
         style: "destructive",
         onPress: async () => {
           if (Platform.OS !== "web") {
@@ -153,21 +158,21 @@ export default function ManageOrdersScreen() {
 
   const renderOrder = ({ item, index }: { item: TrackedOrder; index: number }) => (
     <Animated.View entering={FadeInDown.delay(50 + index * 30).springify()}>
-      <View style={styles.orderCard}>
+      <View style={[styles.orderCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
         <View style={styles.orderHeader}>
           <View style={styles.orderInfo}>
-            <Text style={styles.orderTrackingNumber}>{item.trackingNumber}</Text>
+            <Text style={[styles.orderTrackingNumber, { color: colors.text }]}>{item.trackingNumber}</Text>
             {item.customerName ? (
-              <Text style={styles.orderCustomer}>{item.customerName}</Text>
+              <Text style={[styles.orderCustomer, { color: colors.textSecondary }]}>{item.customerName}</Text>
             ) : null}
-            <Text style={styles.orderDate}>{item.createdAt}</Text>
+            <Text style={[styles.orderDate, { color: colors.textSecondary }]}>{item.createdAt}</Text>
           </View>
           <View style={styles.orderActions}>
-            <Pressable onPress={() => handleEdit(item)} style={styles.actionButton}>
-              <Feather name="edit-2" size={16} color={Colors.light.primary} />
+            <Pressable onPress={() => handleEdit(item)} style={[styles.actionButton, { backgroundColor: colors.background }]}>
+              <Feather name="edit-2" size={16} color={colors.primary} />
             </Pressable>
-            <Pressable onPress={() => handleDelete(item.id)} style={styles.actionButton}>
-              <Feather name="trash-2" size={16} color={Colors.light.error} />
+            <Pressable onPress={() => handleDelete(item.id)} style={[styles.actionButton, { backgroundColor: colors.background }]}>
+              <Feather name="trash-2" size={16} color={colors.error} />
             </Pressable>
           </View>
         </View>
@@ -178,30 +183,30 @@ export default function ManageOrdersScreen() {
               {
                 backgroundColor:
                   item.statusStep >= 4
-                    ? Colors.light.success + "20"
-                    : Colors.light.primary + "15",
+                    ? colors.success + "20"
+                    : colors.primary + "15",
               },
             ]}
           >
             <Ionicons
               name={STATUS_STEPS[item.statusStep].icon as any}
               size={14}
-              color={item.statusStep >= 4 ? Colors.light.success : Colors.light.primary}
+              color={item.statusStep >= 4 ? colors.success : colors.primary}
             />
             <Text
               style={[
                 styles.statusText,
                 {
-                  color: item.statusStep >= 4 ? Colors.light.success : Colors.light.primary,
+                  color: item.statusStep >= 4 ? colors.success : colors.primary,
                 },
               ]}
             >
               {STATUS_STEPS[item.statusStep].label}
             </Text>
           </View>
-          <View style={[styles.statusBadge, { backgroundColor: Colors.light.accent }]}>
-            <MaterialCommunityIcons name="truck-delivery-outline" size={14} color={Colors.light.primary} />
-            <Text style={[styles.statusText, { color: Colors.light.primary }]}>
+          <View style={[styles.statusBadge, { backgroundColor: colors.accent }]}>
+            <MaterialCommunityIcons name="truck-delivery-outline" size={14} color={colors.primary} />
+            <Text style={[styles.statusText, { color: colors.primary }]}>
               {item.deliveryPercent ?? 0}%
             </Text>
           </View>
@@ -211,18 +216,18 @@ export default function ManageOrdersScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
-        colors={[Colors.light.gradientStart, Colors.light.gradientEnd]}
+        colors={[colors.gradientStart, colors.gradientEnd]}
         style={styles.header}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
         <View style={[styles.headerRow, { paddingTop: topInset + 8 }]}>
           <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color={Colors.light.textLight} />
+            <Ionicons name="arrow-back" size={24} color={colors.textLight} />
           </Pressable>
-          <Text style={styles.headerTitle}>Manage Orders</Text>
+          <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("manageOrders", language)}</Text>
           <Pressable
             onPress={() => {
               if (isAdding) {
@@ -233,7 +238,7 @@ export default function ManageOrdersScreen() {
             }}
             style={styles.addBtn}
           >
-            <Ionicons name={isAdding ? "close" : "add"} size={24} color={Colors.light.textLight} />
+            <Ionicons name={isAdding ? "close" : "add"} size={24} color={colors.textLight} />
           </Pressable>
         </View>
       </LinearGradient>
@@ -249,43 +254,43 @@ export default function ManageOrdersScreen() {
               contentContainerStyle={styles.formContainer}
               keyboardShouldPersistTaps="handled"
             >
-              <View style={styles.formCard}>
-                <Text style={styles.formTitle}>
-                  {editingId ? "Edit Order" : "Add New Order"}
+              <View style={[styles.formCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
+                <Text style={[styles.formTitle, { color: colors.text }]}>
+                  {editingId ? t("addOrder", language) : t("addOrder", language)}
                 </Text>
 
-                <Text style={styles.fieldLabel}>Tracking Number *</Text>
-                <View style={styles.inputContainer}>
-                  <Feather name="hash" size={16} color={Colors.light.textSecondary} />
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>{t("trackingNumber", language)} *</Text>
+                <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                  <Feather name="hash" size={16} color={colors.textSecondary} />
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, { color: colors.text }]}
                     placeholder="e.g. RV-2024-001234"
-                    placeholderTextColor={Colors.light.textSecondary}
+                    placeholderTextColor={colors.textSecondary}
                     value={trackingNumber}
                     onChangeText={setTrackingNumber}
                     autoCapitalize="characters"
                   />
                 </View>
 
-                <Text style={styles.fieldLabel}>Customer Name</Text>
-                <View style={styles.inputContainer}>
-                  <Feather name="user" size={16} color={Colors.light.textSecondary} />
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>{t("customerName", language)}</Text>
+                <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                  <Feather name="user" size={16} color={colors.textSecondary} />
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, { color: colors.text }]}
                     placeholder="Optional"
-                    placeholderTextColor={Colors.light.textSecondary}
+                    placeholderTextColor={colors.textSecondary}
                     value={customerName}
                     onChangeText={setCustomerName}
                   />
                 </View>
 
-                <Text style={styles.fieldLabel}>Delivery Percentage (0 - 100%)</Text>
-                <View style={styles.inputContainer}>
-                  <MaterialCommunityIcons name="percent-outline" size={16} color={Colors.light.textSecondary} />
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>{t("deliveryPercent", language)}</Text>
+                <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                  <MaterialCommunityIcons name="percent-outline" size={16} color={colors.textSecondary} />
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, { color: colors.text }]}
                     placeholder="e.g. 50"
-                    placeholderTextColor={Colors.light.textSecondary}
+                    placeholderTextColor={colors.textSecondary}
                     value={deliveryPercent}
                     onChangeText={(text) => {
                       const num = text.replace(/[^0-9]/g, "");
@@ -296,10 +301,10 @@ export default function ManageOrdersScreen() {
                     keyboardType="numeric"
                     maxLength={3}
                   />
-                  <Text style={styles.percentLabel}>%</Text>
+                  <Text style={[styles.percentLabel, { color: colors.primary }]}>%</Text>
                 </View>
 
-                <Text style={styles.fieldLabel}>Order Status</Text>
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>{t("selectStatus", language)}</Text>
                 <View style={styles.stepsSelector}>
                   {STATUS_STEPS.map((step) => (
                     <Pressable
@@ -307,18 +312,20 @@ export default function ManageOrdersScreen() {
                       onPress={() => setSelectedStep(step.key)}
                       style={[
                         styles.stepOption,
-                        selectedStep === step.key && styles.stepOptionActive,
+                        { borderColor: colors.border, backgroundColor: colors.background },
+                        selectedStep === step.key && { backgroundColor: colors.primary, borderColor: colors.primary },
                       ]}
                     >
                       <Ionicons
                         name={step.icon as any}
                         size={18}
-                        color={selectedStep === step.key ? Colors.light.textLight : Colors.light.primary}
+                        color={selectedStep === step.key ? colors.textLight : colors.primary}
                       />
                       <Text
                         style={[
                           styles.stepOptionText,
-                          selectedStep === step.key && styles.stepOptionTextActive,
+                          { color: colors.text },
+                          selectedStep === step.key && { color: colors.textLight },
                         ]}
                       >
                         {step.label}
@@ -331,11 +338,11 @@ export default function ManageOrdersScreen() {
                   onPress={handleSave}
                   style={({ pressed }) => [
                     styles.saveButton,
-                    { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
+                    { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
                   ]}
                 >
-                  <Text style={styles.saveButtonText}>
-                    {editingId ? "Update Order" : "Add Order"}
+                  <Text style={[styles.saveButtonText, { color: colors.textLight }]}>
+                    {t("addOrder", language)}
                   </Text>
                 </Pressable>
               </View>
@@ -351,10 +358,10 @@ export default function ManageOrdersScreen() {
           scrollEnabled={orders.length > 0}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <MaterialCommunityIcons name="clipboard-text-outline" size={64} color={Colors.light.primaryLight} />
-              <Text style={styles.emptyTitle}>No Orders Yet</Text>
-              <Text style={styles.emptyText}>
-                Tap the + button to add orders with tracking numbers and statuses
+              <MaterialCommunityIcons name="clipboard-text-outline" size={64} color={colors.primaryLight} />
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("noOrders", language)}</Text>
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                {t("addFirstOrder", language)}
               </Text>
             </View>
           }
@@ -367,7 +374,6 @@ export default function ManageOrdersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
   },
   header: {
     paddingBottom: 20,
@@ -392,7 +398,6 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.textLight,
   },
   addBtn: {
     width: 40,
@@ -409,46 +414,38 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   formCard: {
-    backgroundColor: Colors.light.card,
     borderRadius: 16,
     padding: 18,
-    shadowColor: Colors.light.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
     borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   formTitle: {
     fontSize: 16,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
     marginBottom: 14,
   },
   fieldLabel: {
     fontSize: 13,
     fontFamily: "Poppins_500Medium",
-    color: Colors.light.text,
     marginBottom: 6,
     marginTop: 8,
   },
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.background,
     borderRadius: 12,
     paddingHorizontal: 14,
     height: 46,
     borderWidth: 1,
-    borderColor: Colors.light.border,
     gap: 8,
   },
   input: {
     flex: 1,
     fontSize: 14,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.text,
   },
   stepsSelector: {
     gap: 8,
@@ -462,23 +459,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.light.border,
-    backgroundColor: Colors.light.background,
-  },
-  stepOptionActive: {
-    backgroundColor: Colors.light.primary,
-    borderColor: Colors.light.primary,
   },
   stepOptionText: {
     fontSize: 13,
     fontFamily: "Poppins_500Medium",
-    color: Colors.light.text,
-  },
-  stepOptionTextActive: {
-    color: Colors.light.textLight,
   },
   saveButton: {
-    backgroundColor: Colors.light.primary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: "center",
@@ -487,23 +473,19 @@ const styles = StyleSheet.create({
   saveButtonText: {
     fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.textLight,
   },
   listContent: {
     padding: 16,
     gap: 10,
   },
   orderCard: {
-    backgroundColor: Colors.light.card,
     borderRadius: 14,
     padding: 14,
-    shadowColor: Colors.light.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   orderHeader: {
     flexDirection: "row",
@@ -516,18 +498,15 @@ const styles = StyleSheet.create({
   orderTrackingNumber: {
     fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   orderCustomer: {
     fontSize: 13,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     marginTop: 2,
   },
   orderDate: {
     fontSize: 11,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     marginTop: 2,
   },
   orderActions: {
@@ -538,7 +517,6 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: Colors.light.background,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -551,7 +529,6 @@ const styles = StyleSheet.create({
   percentLabel: {
     fontSize: 14,
     fontFamily: "Poppins_500Medium",
-    color: Colors.light.primary,
   },
   statusBadge: {
     flexDirection: "row",
@@ -574,12 +551,10 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   emptyText: {
     fontSize: 14,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     textAlign: "center",
     paddingHorizontal: 40,
     lineHeight: 22,

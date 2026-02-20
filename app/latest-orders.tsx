@@ -14,7 +14,9 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import Colors from "@/constants/colors";
+import { getColors } from "@/constants/colors";
+import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { t } from "@/constants/translations";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
@@ -38,6 +40,8 @@ export default function LatestOrdersScreen() {
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const { language, isDark } = useAppSettings();
+  const colors = getColors(isDark);
 
   const loadOrders = useCallback(async () => {
     try {
@@ -99,39 +103,39 @@ export default function LatestOrdersScreen() {
 
   const renderItem = ({ item, index }: { item: OrderItem; index: number }) => (
     <Animated.View entering={FadeInDown.delay(100 + index * 50).springify()}>
-      <View style={styles.card}>
-        <Image source={{ uri: item.imageUri }} style={styles.cardImage} contentFit="cover" />
+      <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
+        <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
         <View style={styles.cardInfo}>
-          <Text style={styles.cardTitle} numberOfLines={1}>
+          <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
             {item.title}
           </Text>
-          <Text style={styles.cardDate}>{item.date}</Text>
+          <Text style={[styles.cardDate, { color: colors.textSecondary }]}>{item.date}</Text>
         </View>
         <Pressable
           onPress={() => deleteOrder(item.id)}
           style={styles.deleteButton}
         >
-          <Ionicons name="close" size={16} color={Colors.light.error} />
+          <Ionicons name="close" size={16} color={colors.error} />
         </Pressable>
       </View>
     </Animated.View>
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
-        colors={[Colors.light.gradientStart, Colors.light.gradientEnd]}
+        colors={[colors.gradientStart, colors.gradientEnd]}
         style={styles.header}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
         <View style={[styles.headerRow, { paddingTop: topInset + 8 }]}>
           <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color={Colors.light.textLight} />
+            <Ionicons name="arrow-back" size={24} color={colors.textLight} />
           </Pressable>
-          <Text style={styles.headerTitle}>Latest Orders</Text>
+          <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("latestOrders", language)}</Text>
           <Pressable onPress={addOrder} style={styles.addButton}>
-            <Ionicons name="add" size={24} color={Colors.light.textLight} />
+            <Ionicons name="add" size={24} color={colors.textLight} />
           </Pressable>
         </View>
       </LinearGradient>
@@ -145,14 +149,14 @@ export default function LatestOrdersScreen() {
         columnWrapperStyle={styles.row}
         scrollEnabled={orders.length > 0}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <MaterialCommunityIcons name="inbox-outline" size={64} color={Colors.light.primaryLight} />
-            <Text style={styles.emptyTitle}>No Orders Yet</Text>
-            <Text style={styles.emptyText}>
-              Tap the + button above to add images of your latest orders
+            <MaterialCommunityIcons name="inbox-outline" size={64} color={colors.primaryLight} />
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("noItems", language)}</Text>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              {t("addFirstItem", language)}
             </Text>
           </View>
         }
@@ -164,7 +168,6 @@ export default function LatestOrdersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
   },
   header: {
     paddingBottom: 20,
@@ -189,7 +192,6 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.textLight,
   },
   addButton: {
     width: 40,
@@ -208,21 +210,17 @@ const styles = StyleSheet.create({
   },
   card: {
     width: CARD_WIDTH,
-    backgroundColor: Colors.light.card,
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: Colors.light.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
     borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   cardImage: {
     width: "100%",
     height: CARD_WIDTH,
-    backgroundColor: Colors.light.accent,
   },
   cardInfo: {
     padding: 12,
@@ -230,12 +228,10 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 14,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   cardDate: {
     fontSize: 11,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     marginTop: 2,
   },
   deleteButton: {
@@ -257,12 +253,10 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   emptyText: {
     fontSize: 14,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     textAlign: "center",
     paddingHorizontal: 40,
     lineHeight: 22,

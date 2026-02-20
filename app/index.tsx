@@ -20,7 +20,9 @@ import Animated, {
   FadeInUp,
 } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
-import Colors from "@/constants/colors";
+import { getColors } from "@/constants/colors";
+import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { t } from "@/constants/translations";
 
 const splashBg = require("@/assets/images/splash-bg.png");
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
@@ -31,6 +33,8 @@ const KNOB_SIZE = 56;
 const SLIDE_THRESHOLD = TRACK_WIDTH - KNOB_SIZE - 10;
 
 export default function WelcomeScreen() {
+  const { language } = useAppSettings();
+  const colors = getColors(true);
   const translateX = useSharedValue(0);
   const unlocked = useRef(false);
 
@@ -85,21 +89,21 @@ export default function WelcomeScreen() {
         </Animated.View>
 
         <Animated.Text entering={FadeInUp.delay(500).duration(600)} style={styles.title}>
-          Riva Shop
+          {t("rivaShop", language)}
         </Animated.Text>
         <Animated.Text entering={FadeInUp.delay(700).duration(600)} style={styles.subtitle}>
-          Online Shopping
+          {t("onlineShopping", language)}
         </Animated.Text>
       </View>
 
       <Animated.View entering={FadeInUp.delay(900).duration(600)} style={styles.sliderArea}>
         <View style={styles.sliderTrack}>
           <Animated.Text style={[styles.sliderText, textOpacityStyle]}>
-            Slide to Start
+            {t("slideToStart", language)}
           </Animated.Text>
           <Animated.View style={[styles.knob, knobStyle]} {...panResponder.panHandlers}>
             <LinearGradient
-              colors={[Colors.light.primary, Colors.light.gradientEnd]}
+              colors={[colors.primary, colors.gradientEnd]}
               style={styles.knobGradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}

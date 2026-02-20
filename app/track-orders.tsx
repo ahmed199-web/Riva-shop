@@ -16,7 +16,9 @@ import { Ionicons, Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import Colors from "@/constants/colors";
+import { getColors } from "@/constants/colors";
+import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { t, Language } from "@/constants/translations";
 
 const STORAGE_KEY = "riva_tracked_orders";
 
@@ -37,12 +39,12 @@ interface TrackingStep {
   active: boolean;
 }
 
-const STEP_DATA = [
-  { title: "Order Placed", subtitle: "Your order has been confirmed", icon: "checkmark-circle" },
-  { title: "Shipped from China", subtitle: "Package dispatched from warehouse", icon: "cube-outline" },
-  { title: "In Transit", subtitle: "On the way to Iraq", icon: "airplane-outline" },
-  { title: "Arrived in Iraq", subtitle: "Package cleared customs", icon: "flag-outline" },
-  { title: "Out for Delivery", subtitle: "Will be delivered soon", icon: "bicycle-outline" },
+const getStepData = (lang: Language) => [
+  { title: t("orderPlaced", lang), subtitle: t("orderConfirmed", lang), icon: "checkmark-circle" },
+  { title: t("shippedFromChina", lang), subtitle: t("packageDispatched", lang), icon: "cube-outline" },
+  { title: t("inTransit", lang), subtitle: t("onTheWay", lang), icon: "airplane-outline" },
+  { title: t("arrivedInIraq", lang), subtitle: t("clearedCustoms", lang), icon: "flag-outline" },
+  { title: t("outForDelivery", lang), subtitle: t("deliveredSoon", lang), icon: "bicycle-outline" },
 ];
 
 export default function TrackOrdersScreen() {
@@ -54,6 +56,12 @@ export default function TrackOrdersScreen() {
   const [trackingSteps, setTrackingSteps] = useState<TrackingStep[]>([]);
   const [foundOrder, setFoundOrder] = useState<TrackedOrder | null>(null);
   const [notFound, setNotFound] = useState(false);
+
+  const { language, isDark } = useAppSettings();
+  const colors = getColors(isDark);
+  const isRTL = language === "ar";
+
+  const STEP_DATA = getStepData(language);
 
   const handleTrack = async () => {
     if (!trackingNumber.trim()) return;
@@ -98,20 +106,20 @@ export default function TrackOrdersScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
-        colors={[Colors.light.gradientStart, Colors.light.gradientEnd]}
+        colors={[colors.gradientStart, colors.gradientEnd]}
         style={styles.header}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
-        <View style={[styles.headerRow, { paddingTop: topInset + 8 }]}>
+        <View style={[styles.headerRow, { paddingTop: topInset + 8, flexDirection: isRTL ? "row-reverse" : "row" }]}>
           <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color={Colors.light.textLight} />
+            <Ionicons name={isRTL ? "arrow-forward" : "arrow-back"} size={24} color={colors.textLight} />
           </Pressable>
-          <Text style={styles.headerTitle}>Track Orders</Text>
+          <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("trackOrders", language)}</Text>
           <Pressable onPress={() => router.push("/manage-orders")} style={styles.manageButton}>
-            <Feather name="settings" size={20} color={Colors.light.textLight} />
+            <Feather name="settings" size={20} color={colors.textLight} />
           </Pressable>
         </View>
       </LinearGradient>
@@ -125,15 +133,15 @@ export default function TrackOrdersScreen() {
           contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInset + 20 }]}
           keyboardShouldPersistTaps="handled"
         >
-          <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.searchCard}>
-            <Text style={styles.searchLabel}>Enter Tracking Number</Text>
+          <Animated.View entering={FadeInDown.delay(100).springify()} style={[styles.searchCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
+            <Text style={[styles.searchLabel, { color: colors.text }]}>{t("enterTracking", language)}</Text>
             <View style={styles.searchRow}>
-              <View style={styles.inputContainer}>
-                <Feather name="search" size={18} color={Colors.light.textSecondary} />
+              <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                <Feather name="search" size={18} color={colors.textSecondary} />
                 <TextInput
-                  style={styles.searchInput}
+                  style={[styles.searchInput, { color: colors.text }]}
                   placeholder="e.g. RV-2024-001234"
-                  placeholderTextColor={Colors.light.textSecondary}
+                  placeholderTextColor={colors.textSecondary}
                   value={trackingNumber}
                   onChangeText={(text) => {
                     setTrackingNumber(text);
@@ -145,7 +153,7 @@ export default function TrackOrdersScreen() {
                 />
                 {trackingNumber.length > 0 && (
                   <Pressable onPress={handleClear}>
-                    <Ionicons name="close-circle" size={20} color={Colors.light.textSecondary} />
+                    <Ionicons name="close-circle" size={20} color={colors.textSecondary} />
                   </Pressable>
                 )}
               </View>
@@ -153,57 +161,57 @@ export default function TrackOrdersScreen() {
                 onPress={handleTrack}
                 style={({ pressed }) => [
                   styles.trackButton,
-                  { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] },
+                  { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] },
                 ]}
               >
-                <Ionicons name="locate" size={22} color={Colors.light.textLight} />
+                <Ionicons name="locate" size={22} color={colors.textLight} />
               </Pressable>
             </View>
           </Animated.View>
 
           {notFound && (
-            <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.notFoundCard}>
-              <Ionicons name="alert-circle-outline" size={24} color={Colors.light.warning} />
+            <Animated.View entering={FadeInDown.delay(100).springify()} style={[styles.notFoundCard, { backgroundColor: colors.warning + "15", borderColor: colors.warning + "30" }]}>
+              <Ionicons name="alert-circle-outline" size={24} color={colors.warning} />
               <View style={styles.notFoundText}>
-                <Text style={styles.notFoundTitle}>Order Not Found</Text>
-                <Text style={styles.notFoundSubtitle}>
-                  No order matches "{trackingNumber}". Please check the tracking number and try again.
+                <Text style={[styles.notFoundTitle, { color: colors.text }]}>{t("noOrderFound", language)}</Text>
+                <Text style={[styles.notFoundSubtitle, { color: colors.textSecondary }]}>
+                  {t("checkTracking", language)}
                 </Text>
               </View>
             </Animated.View>
           )}
 
           {isTracking && foundOrder && trackingSteps.length > 0 && (
-            <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.trackingCard}>
+            <Animated.View entering={FadeInDown.delay(200).springify()} style={[styles.trackingCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
               <View style={styles.trackingHeader}>
-                <MaterialCommunityIcons name="package-variant" size={22} color={Colors.light.primary} />
+                <MaterialCommunityIcons name="package-variant" size={22} color={colors.primary} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.trackingId}>{foundOrder.trackingNumber}</Text>
+                  <Text style={[styles.trackingId, { color: colors.text }]}>{foundOrder.trackingNumber}</Text>
                   {foundOrder.customerName ? (
-                    <Text style={styles.trackingCustomer}>{foundOrder.customerName}</Text>
+                    <Text style={[styles.trackingCustomer, { color: colors.textSecondary }]}>{foundOrder.customerName}</Text>
                   ) : null}
                 </View>
               </View>
 
-              <View style={styles.routeRow}>
+              <View style={[styles.routeRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
                 <View style={styles.routePoint}>
-                  <View style={[styles.routeDot, { backgroundColor: Colors.light.primary }]} />
-                  <Text style={styles.routeText}>China</Text>
+                  <View style={[styles.routeDot, { backgroundColor: colors.primary }]} />
+                  <Text style={[styles.routeText, { color: colors.text }]}>{t("china", language)}</Text>
                 </View>
                 <View style={styles.routeLineContainer}>
                   <View style={styles.routeLineTrack}>
                     <View
                       style={[
                         styles.routeLineFill,
-                        { width: `${foundOrder.deliveryPercent ?? 0}%` },
+                        { width: `${foundOrder.deliveryPercent ?? 0}%`, backgroundColor: colors.primary },
                       ]}
                     />
                   </View>
-                  <Text style={styles.routePercent}>{foundOrder.deliveryPercent ?? 0}%</Text>
+                  <Text style={[styles.routePercent, { color: colors.primary }]}>{foundOrder.deliveryPercent ?? 0}%</Text>
                 </View>
                 <View style={styles.routePoint}>
-                  <View style={[styles.routeDot, { backgroundColor: Colors.light.success }]} />
-                  <Text style={styles.routeText}>Iraq</Text>
+                  <View style={[styles.routeDot, { backgroundColor: colors.success }]} />
+                  <Text style={[styles.routeText, { color: colors.text }]}>{t("iraq", language)}</Text>
                 </View>
               </View>
 
@@ -215,7 +223,7 @@ export default function TrackOrdersScreen() {
                         style={[
                           styles.stepCircle,
                           step.completed
-                            ? { backgroundColor: Colors.light.primary }
+                            ? { backgroundColor: colors.primary }
                             : { backgroundColor: "#E5E7EB" },
                         ]}
                       >
@@ -230,7 +238,7 @@ export default function TrackOrdersScreen() {
                           style={[
                             styles.stepLine,
                             step.completed
-                              ? { backgroundColor: Colors.light.primary }
+                              ? { backgroundColor: colors.primary }
                               : { backgroundColor: "#E5E7EB" },
                           ]}
                         />
@@ -241,18 +249,18 @@ export default function TrackOrdersScreen() {
                         style={[
                           styles.stepTitle,
                           step.completed
-                            ? { color: Colors.light.text }
-                            : { color: Colors.light.textSecondary },
+                            ? { color: colors.text }
+                            : { color: colors.textSecondary },
                         ]}
                       >
                         {step.title}
                       </Text>
-                      <Text style={styles.stepSubtitle}>{step.subtitle}</Text>
+                      <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>{step.subtitle}</Text>
                     </View>
                     <Ionicons
                       name={step.icon as any}
                       size={20}
-                      color={step.completed ? Colors.light.primary : Colors.light.textSecondary}
+                      color={step.completed ? colors.primary : colors.textSecondary}
                     />
                   </View>
                 ))}
@@ -265,11 +273,11 @@ export default function TrackOrdersScreen() {
               <MaterialCommunityIcons
                 name="truck-fast-outline"
                 size={64}
-                color={Colors.light.primaryLight}
+                color={colors.primaryLight}
               />
-              <Text style={styles.emptyTitle}>Track Your Shipment</Text>
-              <Text style={styles.emptyText}>
-                Enter your tracking number above to see the current status of your order from China to Iraq
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("locatePackage", language)}</Text>
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                {t("searchPrompt", language)}
               </Text>
             </Animated.View>
           )}
@@ -282,7 +290,6 @@ export default function TrackOrdersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
   },
   header: {
     paddingBottom: 20,
@@ -307,7 +314,6 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.textLight,
   },
   manageButton: {
     width: 40,
@@ -324,21 +330,17 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   searchCard: {
-    backgroundColor: Colors.light.card,
     borderRadius: 16,
     padding: 18,
-    shadowColor: Colors.light.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
     borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   searchLabel: {
     fontSize: 14,
     fontFamily: "Poppins_500Medium",
-    color: Colors.light.text,
     marginBottom: 10,
   },
   searchRow: {
@@ -350,38 +352,32 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.background,
     borderRadius: 12,
     paddingHorizontal: 14,
     height: 48,
     borderWidth: 1,
-    borderColor: Colors.light.border,
     gap: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 15,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.text,
   },
   trackButton: {
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: Colors.light.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   notFoundCard: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: Colors.light.warning + "15",
     borderRadius: 14,
     padding: 16,
     marginTop: 16,
     gap: 12,
     borderWidth: 1,
-    borderColor: Colors.light.warning + "30",
   },
   notFoundText: {
     flex: 1,
@@ -389,27 +385,22 @@ const styles = StyleSheet.create({
   notFoundTitle: {
     fontSize: 14,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   notFoundSubtitle: {
     fontSize: 12,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     marginTop: 4,
     lineHeight: 18,
   },
   trackingCard: {
-    backgroundColor: Colors.light.card,
     borderRadius: 16,
     padding: 18,
     marginTop: 16,
-    shadowColor: Colors.light.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
     borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   trackingHeader: {
     flexDirection: "row",
@@ -420,12 +411,10 @@ const styles = StyleSheet.create({
   trackingId: {
     fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   trackingCustomer: {
     fontSize: 12,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     marginTop: 1,
   },
   routeRow: {
@@ -447,7 +436,6 @@ const styles = StyleSheet.create({
   routeText: {
     fontSize: 12,
     fontFamily: "Poppins_500Medium",
-    color: Colors.light.text,
   },
   routeLineContainer: {
     flex: 1,
@@ -464,13 +452,11 @@ const styles = StyleSheet.create({
   },
   routeLineFill: {
     height: "100%",
-    backgroundColor: Colors.light.primary,
     borderRadius: 3,
   },
   routePercent: {
     fontSize: 13,
     fontFamily: "Poppins_700Bold",
-    color: Colors.light.primary,
   },
   stepsContainer: {
     gap: 0,
@@ -515,7 +501,6 @@ const styles = StyleSheet.create({
   stepSubtitle: {
     fontSize: 12,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     marginTop: 2,
   },
   emptyState: {
@@ -526,12 +511,10 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   emptyText: {
     fontSize: 14,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     textAlign: "center",
     paddingHorizontal: 40,
     lineHeight: 22,

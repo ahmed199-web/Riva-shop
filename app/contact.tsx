@@ -15,7 +15,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, FontAwesome, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import Colors from "@/constants/colors";
+import { getColors } from "@/constants/colors";
+import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { t } from "@/constants/translations";
 
 interface SocialLink {
   name: string;
@@ -25,34 +27,37 @@ interface SocialLink {
   description: string;
 }
 
-const socialLinks: SocialLink[] = [
-  {
-    name: "Facebook",
-    icon: <FontAwesome name="facebook" size={28} color="#1877F2" />,
-    color: "#E7F0FF",
-    url: "https://www.facebook.com",
-    description: "Follow us for updates and offers",
-  },
-  {
-    name: "Instagram",
-    icon: <FontAwesome name="instagram" size={28} color="#E4405F" />,
-    color: "#FDEDF1",
-    url: "https://www.instagram.com",
-    description: "See our latest products and stories",
-  },
-  {
-    name: "WhatsApp",
-    icon: <FontAwesome name="whatsapp" size={28} color="#25D366" />,
-    color: "#E6F9ED",
-    url: "https://wa.me/",
-    description: "Chat with us directly",
-  },
-];
-
 export default function ContactScreen() {
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === "web" ? 67 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
+  const { language, isDark } = useAppSettings();
+  const colors = getColors(isDark);
+  const isRTL = language === "ar";
+
+  const socialLinks: SocialLink[] = [
+    {
+      name: t("facebook", language),
+      icon: <FontAwesome name="facebook" size={28} color="#1877F2" />,
+      color: "#E7F0FF",
+      url: "https://www.facebook.com",
+      description: t("followUs", language),
+    },
+    {
+      name: t("instagram", language),
+      icon: <FontAwesome name="instagram" size={28} color="#E4405F" />,
+      color: "#FDEDF1",
+      url: "https://www.instagram.com",
+      description: t("seeProducts", language),
+    },
+    {
+      name: t("whatsapp", language),
+      icon: <FontAwesome name="whatsapp" size={28} color="#25D366" />,
+      color: "#E6F9ED",
+      url: "https://wa.me/",
+      description: t("chatWithUs", language),
+    },
+  ];
 
   const handleOpenLink = async (url: string, name: string) => {
     if (Platform.OS !== "web") {
@@ -71,18 +76,18 @@ export default function ContactScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
-        colors={[Colors.light.gradientStart, Colors.light.gradientEnd]}
+        colors={[colors.gradientStart, colors.gradientEnd]}
         style={styles.header}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
-        <View style={[styles.headerRow, { paddingTop: topInset + 8 }]}>
+        <View style={[styles.headerRow, { paddingTop: topInset + 8, flexDirection: isRTL ? "row-reverse" : "row" }]}>
           <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color={Colors.light.textLight} />
+            <Ionicons name={isRTL ? "arrow-forward" : "arrow-back"} size={24} color={colors.textLight} />
           </Pressable>
-          <Text style={styles.headerTitle}>Contact Us</Text>
+          <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("contactUs", language)}</Text>
           <View style={{ width: 40 }} />
         </View>
       </LinearGradient>
@@ -91,48 +96,55 @@ export default function ContactScreen() {
         style={styles.content}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInset + 20 }]}
       >
-        <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.infoCard}>
-          <View style={styles.infoIconContainer}>
-            <MaterialCommunityIcons name="headset" size={36} color={Colors.light.primary} />
+        <Animated.View entering={FadeInDown.delay(100).springify()} style={[styles.infoCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
+          <View style={[styles.infoIconContainer, { backgroundColor: colors.accent }]}>
+            <MaterialCommunityIcons name="headset" size={36} color={colors.primary} />
           </View>
-          <Text style={styles.infoTitle}>Get in Touch</Text>
-          <Text style={styles.infoText}>
-            We're here to help! Reach out to us through any of our social media channels below.
+          <Text style={[styles.infoTitle, { color: colors.text }]}>{t("getInTouch", language)}</Text>
+          <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+            {t("connectMessage", language)}
           </Text>
         </Animated.View>
 
         <View style={styles.socialContainer}>
           {socialLinks.map((link, index) => (
             <Animated.View
-              key={link.name}
+              key={index}
               entering={FadeInDown.delay(200 + index * 100).springify()}
             >
               <Pressable
                 onPress={() => handleOpenLink(link.url, link.name)}
                 style={({ pressed }) => [
                   styles.socialCard,
-                  { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
+                  {
+                    opacity: pressed ? 0.9 : 1,
+                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                    backgroundColor: colors.card,
+                    shadowColor: colors.primary,
+                    borderColor: colors.border,
+                    flexDirection: isRTL ? "row-reverse" : "row",
+                  },
                 ]}
               >
-                <View style={[styles.socialIconContainer, { backgroundColor: link.color }]}>
+                <View style={[styles.socialIconContainer, { backgroundColor: link.color, marginRight: isRTL ? 0 : 14, marginLeft: isRTL ? 14 : 0 }]}>
                   {link.icon}
                 </View>
                 <View style={styles.socialTextContainer}>
-                  <Text style={styles.socialName}>{link.name}</Text>
-                  <Text style={styles.socialDescription}>{link.description}</Text>
+                  <Text style={[styles.socialName, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}>{link.name}</Text>
+                  <Text style={[styles.socialDescription, { color: colors.textSecondary, textAlign: isRTL ? "right" : "left" }]}>{link.description}</Text>
                 </View>
-                <Ionicons name="open-outline" size={18} color={Colors.light.textSecondary} />
+                <Ionicons name="open-outline" size={18} color={colors.textSecondary} />
               </Pressable>
             </Animated.View>
           ))}
         </View>
 
-        <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.footerCard}>
-          <MaterialCommunityIcons name="clock-outline" size={20} color={Colors.light.primary} />
+        <Animated.View entering={FadeInDown.delay(500).springify()} style={[styles.footerCard, { backgroundColor: colors.accent }]}>
+          <MaterialCommunityIcons name="clock-outline" size={20} color={colors.primary} />
           <View style={styles.footerTextContainer}>
-            <Text style={styles.footerTitle}>Working Hours</Text>
-            <Text style={styles.footerText}>Saturday - Thursday: 9 AM - 9 PM</Text>
-            <Text style={styles.footerText}>Friday: Closed</Text>
+            <Text style={[styles.footerTitle, { color: colors.text }]}>Working Hours</Text>
+            <Text style={[styles.footerText, { color: colors.textSecondary }]}>Saturday - Thursday: 9 AM - 9 PM</Text>
+            <Text style={[styles.footerText, { color: colors.textSecondary }]}>Friday: Closed</Text>
           </View>
         </Animated.View>
       </ScrollView>
@@ -143,7 +155,6 @@ export default function ContactScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
   },
   header: {
     paddingBottom: 20,
@@ -168,7 +179,6 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.textLight,
   },
   content: {
     flex: 1,
@@ -177,24 +187,20 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   infoCard: {
-    backgroundColor: Colors.light.card,
     borderRadius: 20,
     padding: 24,
     alignItems: "center",
-    shadowColor: Colors.light.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
     borderWidth: 1,
-    borderColor: Colors.light.border,
     marginBottom: 20,
   },
   infoIconContainer: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: Colors.light.accent,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
@@ -202,13 +208,11 @@ const styles = StyleSheet.create({
   infoTitle: {
     fontSize: 22,
     fontFamily: "Poppins_700Bold",
-    color: Colors.light.text,
     marginBottom: 8,
   },
   infoText: {
     fontSize: 14,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     textAlign: "center",
     lineHeight: 22,
   },
@@ -217,18 +221,14 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   socialCard: {
-    flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.card,
     borderRadius: 16,
     padding: 16,
-    shadowColor: Colors.light.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
     borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   socialIconContainer: {
     width: 52,
@@ -236,7 +236,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 14,
   },
   socialTextContainer: {
     flex: 1,
@@ -244,18 +243,15 @@ const styles = StyleSheet.create({
   socialName: {
     fontSize: 16,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   socialDescription: {
     fontSize: 12,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     marginTop: 2,
   },
   footerCard: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: Colors.light.accent,
     borderRadius: 16,
     padding: 16,
     gap: 12,
@@ -266,13 +262,11 @@ const styles = StyleSheet.create({
   footerTitle: {
     fontSize: 14,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
     marginBottom: 4,
   },
   footerText: {
     fontSize: 13,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     lineHeight: 20,
   },
 });

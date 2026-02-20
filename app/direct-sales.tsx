@@ -14,7 +14,9 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import Colors from "@/constants/colors";
+import { getColors } from "@/constants/colors";
+import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { t } from "@/constants/translations";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
@@ -38,6 +40,8 @@ export default function DirectSalesScreen() {
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
   const [items, setItems] = useState<SaleItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const { language, isDark } = useAppSettings();
+  const colors = getColors(isDark);
 
   const loadItems = useCallback(async () => {
     try {
@@ -95,43 +99,43 @@ export default function DirectSalesScreen() {
 
   const renderItem = ({ item, index }: { item: SaleItem; index: number }) => (
     <Animated.View entering={FadeInDown.delay(100 + index * 50).springify()}>
-      <View style={styles.card}>
-        <Image source={{ uri: item.imageUri }} style={styles.cardImage} contentFit="cover" />
-        <View style={styles.cardBadge}>
-          <MaterialCommunityIcons name="tag-outline" size={12} color={Colors.light.textLight} />
-          <Text style={styles.cardBadgeText}>For Sale</Text>
+      <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
+        <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
+        <View style={[styles.cardBadge, { backgroundColor: colors.primary }]}>
+          <MaterialCommunityIcons name="tag-outline" size={12} color={colors.textLight} />
+          <Text style={[styles.cardBadgeText, { color: colors.textLight }]}>For Sale</Text>
         </View>
         <View style={styles.cardInfo}>
-          <Text style={styles.cardTitle} numberOfLines={1}>
+          <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
             {item.title}
           </Text>
-          <Text style={styles.cardPrice}>{item.price}</Text>
+          <Text style={[styles.cardPrice, { color: colors.primary }]}>{item.price}</Text>
         </View>
         <Pressable
           onPress={() => deleteItem(item.id)}
           style={styles.deleteButton}
         >
-          <Ionicons name="close" size={16} color={Colors.light.error} />
+          <Ionicons name="close" size={16} color={colors.error} />
         </Pressable>
       </View>
     </Animated.View>
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
-        colors={[Colors.light.gradientStart, Colors.light.gradientEnd]}
+        colors={[colors.gradientStart, colors.gradientEnd]}
         style={styles.header}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
         <View style={[styles.headerRow, { paddingTop: topInset + 8 }]}>
           <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color={Colors.light.textLight} />
+            <Ionicons name="arrow-back" size={24} color={colors.textLight} />
           </Pressable>
-          <Text style={styles.headerTitle}>Direct Sales</Text>
+          <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("directSales", language)}</Text>
           <Pressable onPress={addItem} style={styles.addButton}>
-            <Ionicons name="add" size={24} color={Colors.light.textLight} />
+            <Ionicons name="add" size={24} color={colors.textLight} />
           </Pressable>
         </View>
       </LinearGradient>
@@ -145,14 +149,14 @@ export default function DirectSalesScreen() {
         columnWrapperStyle={styles.row}
         scrollEnabled={items.length > 0}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <MaterialCommunityIcons name="storefront-outline" size={64} color={Colors.light.primaryLight} />
-            <Text style={styles.emptyTitle}>No Items Yet</Text>
-            <Text style={styles.emptyText}>
-              Tap the + button above to add images of items available for direct sale
+            <MaterialCommunityIcons name="storefront-outline" size={64} color={colors.primaryLight} />
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("noItems", language)}</Text>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              {t("addFirstItem", language)}
             </Text>
           </View>
         }
@@ -164,7 +168,6 @@ export default function DirectSalesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
   },
   header: {
     paddingBottom: 20,
@@ -189,7 +192,6 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.textLight,
   },
   addButton: {
     width: 40,
@@ -208,21 +210,17 @@ const styles = StyleSheet.create({
   },
   card: {
     width: CARD_WIDTH,
-    backgroundColor: Colors.light.card,
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: Colors.light.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
     borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   cardImage: {
     width: "100%",
     height: CARD_WIDTH,
-    backgroundColor: Colors.light.accent,
   },
   cardBadge: {
     position: "absolute",
@@ -231,7 +229,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: Colors.light.primary,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -239,7 +236,6 @@ const styles = StyleSheet.create({
   cardBadgeText: {
     fontSize: 10,
     fontFamily: "Poppins_500Medium",
-    color: Colors.light.textLight,
   },
   cardInfo: {
     padding: 12,
@@ -247,12 +243,10 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 14,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   cardPrice: {
     fontSize: 12,
     fontFamily: "Poppins_500Medium",
-    color: Colors.light.primary,
     marginTop: 2,
   },
   deleteButton: {
@@ -274,12 +268,10 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
   },
   emptyText: {
     fontSize: 14,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
     textAlign: "center",
     paddingHorizontal: 40,
     lineHeight: 22,
