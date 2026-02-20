@@ -13,6 +13,9 @@ import {
   Poppins_600SemiBold,
   Poppins_700Bold,
 } from "@expo-google-fonts/poppins";
+import {
+  DancingScript_700Bold,
+} from "@expo-google-fonts/dancing-script";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -35,6 +38,7 @@ export default function RootLayout() {
     Poppins_500Medium,
     Poppins_600SemiBold,
     Poppins_700Bold,
+    DancingScript_700Bold,
   });
 
   useEffect(() => {

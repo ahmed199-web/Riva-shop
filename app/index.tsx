@@ -183,11 +183,10 @@ const styles = StyleSheet.create({
   },
   brandTagline: {
     fontSize: 22,
-    fontFamily: "Poppins_700Bold",
+    fontFamily: "DancingScript_700Bold",
     color: Colors.light.primary,
     marginTop: 8,
-    letterSpacing: 2,
-    textTransform: "uppercase",
+    marginBottom: 14,
   },
   menuContainer: {
     flex: 1,
