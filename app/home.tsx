@@ -7,6 +7,7 @@ import {
   Platform,
   Dimensions,
   ImageSourcePropType,
+  I18nManager,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -18,7 +19,9 @@ import Animated, {
   FadeInUp,
 } from "react-native-reanimated";
 import { Image } from "expo-image";
-import Colors from "@/constants/colors";
+import { getColors } from "@/constants/colors";
+import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { t } from "@/constants/translations";
 
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
 const bannerImage = require("@/assets/images/banner.png");
@@ -36,9 +39,10 @@ interface MenuButtonProps {
   onPress: () => void;
   index: number;
   bgImage: ImageSourcePropType;
+  isRTL: boolean;
 }
 
-function MenuButton({ icon, label, subtitle, onPress, index, bgImage }: MenuButtonProps) {
+function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: MenuButtonProps) {
   const handlePress = () => {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -56,19 +60,14 @@ function MenuButton({ icon, label, subtitle, onPress, index, bgImage }: MenuButt
         ]}
       >
         <Image source={bgImage} style={styles.menuBgImage} contentFit="cover" />
-        <LinearGradient
-          colors={["rgba(255,255,255,0.88)", "rgba(255,255,255,0.75)"]}
-          style={styles.menuOverlay}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        />
-        <View style={styles.menuContent}>
+        <View style={styles.menuOverlay} />
+        <View style={[styles.menuContent, isRTL && styles.menuContentRTL]}>
           <View style={styles.menuIconContainer}>{icon}</View>
-          <View style={styles.menuTextContainer}>
-            <Text style={styles.menuLabel}>{label}</Text>
-            <Text style={styles.menuSubtitle}>{subtitle}</Text>
+          <View style={[styles.menuTextContainer, isRTL && { alignItems: "flex-end" }]}>
+            <Text style={[styles.menuLabel, isRTL && { textAlign: "right" }]}>{label}</Text>
+            <Text style={[styles.menuSubtitle, isRTL && { textAlign: "right" }]}>{subtitle}</Text>
           </View>
-          <Feather name="chevron-right" size={20} color={Colors.light.primaryLight} />
+          <Feather name={isRTL ? "chevron-left" : "chevron-right"} size={20} color="#C47BE4" />
         </View>
       </Pressable>
     </Animated.View>
@@ -79,55 +78,72 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === "web" ? 67 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
+  const { language, isDark, toggleLanguage, toggleDarkMode } = useAppSettings();
+  const colors = getColors(isDark);
+  const isRTL = language === "ar";
 
   const menuItems = [
     {
-      icon: <MaterialCommunityIcons name="truck-delivery-outline" size={26} color={Colors.light.textLight} />,
-      label: "Track Customer Orders",
-      subtitle: "Track shipments from China to Iraq",
+      icon: <MaterialCommunityIcons name="truck-delivery-outline" size={26} color="#C47BE4" />,
+      label: t("trackCustomerOrders", language),
+      subtitle: t("trackSubtitle", language),
       route: "/track-orders" as const,
       bg: menuBgTrack,
     },
     {
-      icon: <Ionicons name="receipt-outline" size={26} color={Colors.light.textLight} />,
-      label: "Latest Orders",
-      subtitle: "View most recent customer orders",
+      icon: <Ionicons name="receipt-outline" size={26} color="#C47BE4" />,
+      label: t("latestOrders", language),
+      subtitle: t("latestSubtitle", language),
       route: "/latest-orders" as const,
       bg: menuBgLatest,
     },
     {
-      icon: <MaterialCommunityIcons name="shopping-outline" size={26} color={Colors.light.textLight} />,
-      label: "Direct Sales",
-      subtitle: "Browse items available for purchase",
+      icon: <MaterialCommunityIcons name="shopping-outline" size={26} color="#C47BE4" />,
+      label: t("directSales", language),
+      subtitle: t("directSubtitle", language),
       route: "/direct-sales" as const,
       bg: menuBgDirect,
     },
     {
-      icon: <Ionicons name="chatbubbles-outline" size={26} color={Colors.light.textLight} />,
-      label: "Contact Us",
-      subtitle: "Reach us on social media",
+      icon: <Ionicons name="chatbubbles-outline" size={26} color="#C47BE4" />,
+      label: t("contactUs", language),
+      subtitle: t("contactSubtitle", language),
       route: "/contact" as const,
       bg: menuBgContact,
     },
   ];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.bannerSection}>
         <View style={styles.bannerWrapper}>
           <Image source={bannerImage} style={styles.bannerImage} contentFit="cover" />
           <LinearGradient
-            colors={["transparent", "rgba(0,0,0,0.85)"]}
+            colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)"]}
             style={styles.bannerGradient}
             start={{ x: 0, y: 0.3 }}
             end={{ x: 0, y: 1 }}
           />
-          <View style={styles.headerCurve} />
+          <View style={[styles.headerCurve, { backgroundColor: colors.background }]} />
         </View>
-        <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoFloating}>
-          <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
-        </Animated.View>
-        <Animated.Text entering={FadeInUp.delay(300).springify()} style={styles.brandTagline}>
+
+        <View style={styles.logoRow}>
+          <Pressable onPress={toggleLanguage} style={styles.toggleBtn}>
+            <Ionicons name="language" size={16} color="#C47BE4" />
+            <Text style={styles.toggleText}>{language === "ar" ? "EN" : "عربي"}</Text>
+          </Pressable>
+
+          <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoFloating}>
+            <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
+          </Animated.View>
+
+          <Pressable onPress={toggleDarkMode} style={styles.toggleBtn}>
+            <Ionicons name={isDark ? "sunny" : "moon"} size={16} color="#C47BE4" />
+            <Text style={styles.toggleText}>{isDark ? (language === "ar" ? "فاتح" : "Light") : (language === "ar" ? "داكن" : "Dark")}</Text>
+          </Pressable>
+        </View>
+
+        <Animated.Text entering={FadeInUp.delay(300).springify()} style={[styles.brandTagline, { color: colors.primary }]}>
           Riva Shop
         </Animated.Text>
       </View>
@@ -142,6 +158,7 @@ export default function HomeScreen() {
             onPress={() => router.push(item.route)}
             index={index}
             bgImage={item.bg}
+            isRTL={isRTL}
           />
         ))}
       </View>
@@ -152,7 +169,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
   },
   bannerSection: {
     alignItems: "center",
@@ -179,12 +195,33 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 24,
-    backgroundColor: Colors.light.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
   },
-  logoFloating: {
+  logoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 16,
     marginTop: -55,
+  },
+  toggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(196,123,228,0.12)",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(196,123,228,0.25)",
+  },
+  toggleText: {
+    fontSize: 11,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#C47BE4",
+  },
+  logoFloating: {
     width: 100,
     height: 100,
     borderRadius: 50,
@@ -204,7 +241,6 @@ const styles = StyleSheet.create({
   brandTagline: {
     fontSize: 22,
     fontFamily: "MontserratAlternates_700Bold",
-    color: Colors.light.primary,
     marginTop: 8,
     marginBottom: 14,
     letterSpacing: 1,
@@ -218,9 +254,9 @@ const styles = StyleSheet.create({
   menuButton: {
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: Colors.light.primary,
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.2,
     shadowRadius: 12,
     elevation: 4,
   },
@@ -231,17 +267,23 @@ const styles = StyleSheet.create({
   },
   menuOverlay: {
     ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.65)",
   },
   menuContent: {
     flexDirection: "row",
     alignItems: "center",
     padding: 18,
   },
+  menuContentRTL: {
+    flexDirection: "row-reverse",
+  },
   menuIconContainer: {
     width: 50,
     height: 50,
     borderRadius: 14,
-    backgroundColor: Colors.light.primary,
+    backgroundColor: "rgba(196,123,228,0.15)",
+    borderWidth: 1,
+    borderColor: "rgba(196,123,228,0.3)",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 14,
@@ -252,12 +294,12 @@ const styles = StyleSheet.create({
   menuLabel: {
     fontSize: 16,
     fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
+    color: "#C47BE4",
   },
   menuSubtitle: {
     fontSize: 12,
     fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
+    color: "rgba(255,255,255,0.6)",
     marginTop: 2,
   },
 });
