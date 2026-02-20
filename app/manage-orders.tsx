@@ -35,6 +35,7 @@ export interface TrackedOrder {
   trackingNumber: string;
   customerName: string;
   statusStep: number;
+  deliveryPercent: number;
   createdAt: string;
 }
 
@@ -47,6 +48,7 @@ export default function ManageOrdersScreen() {
   const [trackingNumber, setTrackingNumber] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [selectedStep, setSelectedStep] = useState(0);
+  const [deliveryPercent, setDeliveryPercent] = useState("0");
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -79,10 +81,12 @@ export default function ManageOrdersScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     }
 
+    const percent = Math.min(100, Math.max(0, parseInt(deliveryPercent) || 0));
+
     if (editingId) {
       const updated = orders.map((o) =>
         o.id === editingId
-          ? { ...o, trackingNumber: trackingNumber.trim(), customerName: customerName.trim(), statusStep: selectedStep }
+          ? { ...o, trackingNumber: trackingNumber.trim(), customerName: customerName.trim(), statusStep: selectedStep, deliveryPercent: percent }
           : o
       );
       await saveOrders(updated);
@@ -99,6 +103,7 @@ export default function ManageOrdersScreen() {
         trackingNumber: trackingNumber.trim(),
         customerName: customerName.trim(),
         statusStep: selectedStep,
+        deliveryPercent: percent,
         createdAt: new Date().toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
@@ -115,6 +120,7 @@ export default function ManageOrdersScreen() {
     setTrackingNumber("");
     setCustomerName("");
     setSelectedStep(0);
+    setDeliveryPercent("0");
     setIsAdding(false);
     setEditingId(null);
   };
@@ -123,6 +129,7 @@ export default function ManageOrdersScreen() {
     setTrackingNumber(order.trackingNumber);
     setCustomerName(order.customerName);
     setSelectedStep(order.statusStep);
+    setDeliveryPercent((order.deliveryPercent ?? 0).toString());
     setEditingId(order.id);
     setIsAdding(true);
   };
@@ -190,6 +197,12 @@ export default function ManageOrdersScreen() {
               ]}
             >
               {STATUS_STEPS[item.statusStep].label}
+            </Text>
+          </View>
+          <View style={[styles.statusBadge, { backgroundColor: Colors.light.accent }]}>
+            <MaterialCommunityIcons name="truck-delivery-outline" size={14} color={Colors.light.primary} />
+            <Text style={[styles.statusText, { color: Colors.light.primary }]}>
+              {item.deliveryPercent ?? 0}%
             </Text>
           </View>
         </View>
@@ -264,6 +277,26 @@ export default function ManageOrdersScreen() {
                     value={customerName}
                     onChangeText={setCustomerName}
                   />
+                </View>
+
+                <Text style={styles.fieldLabel}>Delivery Percentage (0 - 100%)</Text>
+                <View style={styles.inputContainer}>
+                  <MaterialCommunityIcons name="percent-outline" size={16} color={Colors.light.textSecondary} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="e.g. 50"
+                    placeholderTextColor={Colors.light.textSecondary}
+                    value={deliveryPercent}
+                    onChangeText={(text) => {
+                      const num = text.replace(/[^0-9]/g, "");
+                      if (num === "" || parseInt(num) <= 100) {
+                        setDeliveryPercent(num);
+                      }
+                    }}
+                    keyboardType="numeric"
+                    maxLength={3}
+                  />
+                  <Text style={styles.percentLabel}>%</Text>
                 </View>
 
                 <Text style={styles.fieldLabel}>Order Status</Text>
@@ -511,6 +544,14 @@ const styles = StyleSheet.create({
   },
   statusRow: {
     marginTop: 10,
+    flexDirection: "row",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  percentLabel: {
+    fontSize: 14,
+    fontFamily: "Poppins_500Medium",
+    color: Colors.light.primary,
   },
   statusBadge: {
     flexDirection: "row",

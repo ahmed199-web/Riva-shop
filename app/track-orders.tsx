@@ -25,6 +25,7 @@ interface TrackedOrder {
   trackingNumber: string;
   customerName: string;
   statusStep: number;
+  deliveryPercent: number;
   createdAt: string;
 }
 
@@ -189,7 +190,17 @@ export default function TrackOrdersScreen() {
                   <View style={[styles.routeDot, { backgroundColor: Colors.light.primary }]} />
                   <Text style={styles.routeText}>China</Text>
                 </View>
-                <View style={styles.routeLine} />
+                <View style={styles.routeLineContainer}>
+                  <View style={styles.routeLineTrack}>
+                    <View
+                      style={[
+                        styles.routeLineFill,
+                        { width: `${foundOrder.deliveryPercent ?? 0}%` },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.routePercent}>{foundOrder.deliveryPercent ?? 0}%</Text>
+                </View>
                 <View style={styles.routePoint}>
                   <View style={[styles.routeDot, { backgroundColor: Colors.light.success }]} />
                   <Text style={styles.routeText}>Iraq</Text>
@@ -438,12 +449,28 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_500Medium",
     color: Colors.light.text,
   },
-  routeLine: {
+  routeLineContainer: {
     flex: 1,
-    height: 2,
-    backgroundColor: Colors.light.accent,
-    marginHorizontal: 12,
-    borderRadius: 1,
+    alignItems: "center",
+    marginHorizontal: 10,
+    gap: 6,
+  },
+  routeLineTrack: {
+    width: "100%",
+    height: 6,
+    backgroundColor: "#E5E7EB",
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  routeLineFill: {
+    height: "100%",
+    backgroundColor: Colors.light.primary,
+    borderRadius: 3,
+  },
+  routePercent: {
+    fontSize: 13,
+    fontFamily: "Poppins_700Bold",
+    color: Colors.light.primary,
   },
   stepsContainer: {
     gap: 0,
