@@ -24,6 +24,7 @@ function RootLayoutNav() {
       <Stack.Screen name="latest-orders" options={{ headerShown: false }} />
       <Stack.Screen name="direct-sales" options={{ headerShown: false }} />
       <Stack.Screen name="contact" options={{ headerShown: false }} />
+      <Stack.Screen name="manage-orders" options={{ headerShown: false }} />
     </Stack>
   );
 }

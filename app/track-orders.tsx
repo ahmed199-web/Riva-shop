@@ -15,7 +15,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "@/constants/colors";
+
+const STORAGE_KEY = "riva_tracked_orders";
+
+interface TrackedOrder {
+  id: string;
+  trackingNumber: string;
+  customerName: string;
+  statusStep: number;
+  createdAt: string;
+}
 
 interface TrackingStep {
   title: string;
@@ -25,6 +36,14 @@ interface TrackingStep {
   active: boolean;
 }
 
+const STEP_DATA = [
+  { title: "Order Placed", subtitle: "Your order has been confirmed", icon: "checkmark-circle" },
+  { title: "Shipped from China", subtitle: "Package dispatched from warehouse", icon: "cube-outline" },
+  { title: "In Transit", subtitle: "On the way to Iraq", icon: "airplane-outline" },
+  { title: "Arrived in Iraq", subtitle: "Package cleared customs", icon: "flag-outline" },
+  { title: "Out for Delivery", subtitle: "Will be delivered soon", icon: "bicycle-outline" },
+];
+
 export default function TrackOrdersScreen() {
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === "web" ? 67 : insets.top;
@@ -32,59 +51,49 @@ export default function TrackOrdersScreen() {
   const [trackingNumber, setTrackingNumber] = useState("");
   const [isTracking, setIsTracking] = useState(false);
   const [trackingSteps, setTrackingSteps] = useState<TrackingStep[]>([]);
+  const [foundOrder, setFoundOrder] = useState<TrackedOrder | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
-  const handleTrack = () => {
+  const handleTrack = async () => {
     if (!trackingNumber.trim()) return;
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     }
-    setIsTracking(true);
 
-    const randomStep = Math.floor(Math.random() * 5);
-    const steps: TrackingStep[] = [
-      {
-        title: "Order Placed",
-        subtitle: "Your order has been confirmed",
-        icon: "checkmark-circle",
-        completed: randomStep >= 0,
-        active: randomStep === 0,
-      },
-      {
-        title: "Shipped from China",
-        subtitle: "Package dispatched from warehouse",
-        icon: "cube-outline",
-        completed: randomStep >= 1,
-        active: randomStep === 1,
-      },
-      {
-        title: "In Transit",
-        subtitle: "On the way to Iraq",
-        icon: "airplane-outline",
-        completed: randomStep >= 2,
-        active: randomStep === 2,
-      },
-      {
-        title: "Arrived in Iraq",
-        subtitle: "Package cleared customs",
-        icon: "flag-outline",
-        completed: randomStep >= 3,
-        active: randomStep === 3,
-      },
-      {
-        title: "Out for Delivery",
-        subtitle: "Will be delivered soon",
-        icon: "bicycle-outline",
-        completed: randomStep >= 4,
-        active: randomStep === 4,
-      },
-    ];
-    setTrackingSteps(steps);
+    try {
+      const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      const orders: TrackedOrder[] = stored ? JSON.parse(stored) : [];
+      const order = orders.find(
+        (o) => o.trackingNumber.toLowerCase() === trackingNumber.trim().toLowerCase()
+      );
+
+      if (order) {
+        setFoundOrder(order);
+        setNotFound(false);
+        setIsTracking(true);
+        const steps: TrackingStep[] = STEP_DATA.map((step, index) => ({
+          ...step,
+          completed: index <= order.statusStep,
+          active: index === order.statusStep,
+        }));
+        setTrackingSteps(steps);
+      } else {
+        setFoundOrder(null);
+        setNotFound(true);
+        setIsTracking(false);
+        setTrackingSteps([]);
+      }
+    } catch (e) {
+      console.error("Failed to search orders", e);
+    }
   };
 
   const handleClear = () => {
     setTrackingNumber("");
     setIsTracking(false);
     setTrackingSteps([]);
+    setFoundOrder(null);
+    setNotFound(false);
   };
 
   return (
@@ -100,7 +109,9 @@ export default function TrackOrdersScreen() {
             <Ionicons name="arrow-back" size={24} color={Colors.light.textLight} />
           </Pressable>
           <Text style={styles.headerTitle}>Track Orders</Text>
-          <View style={{ width: 40 }} />
+          <Pressable onPress={() => router.push("/manage-orders")} style={styles.manageButton}>
+            <Feather name="settings" size={20} color={Colors.light.textLight} />
+          </Pressable>
         </View>
       </LinearGradient>
 
@@ -123,7 +134,10 @@ export default function TrackOrdersScreen() {
                   placeholder="e.g. RV-2024-001234"
                   placeholderTextColor={Colors.light.textSecondary}
                   value={trackingNumber}
-                  onChangeText={setTrackingNumber}
+                  onChangeText={(text) => {
+                    setTrackingNumber(text);
+                    if (notFound) setNotFound(false);
+                  }}
                   autoCapitalize="characters"
                   returnKeyType="search"
                   onSubmitEditing={handleTrack}
@@ -146,11 +160,28 @@ export default function TrackOrdersScreen() {
             </View>
           </Animated.View>
 
-          {isTracking && trackingSteps.length > 0 && (
+          {notFound && (
+            <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.notFoundCard}>
+              <Ionicons name="alert-circle-outline" size={24} color={Colors.light.warning} />
+              <View style={styles.notFoundText}>
+                <Text style={styles.notFoundTitle}>Order Not Found</Text>
+                <Text style={styles.notFoundSubtitle}>
+                  No order matches "{trackingNumber}". Please check the tracking number and try again.
+                </Text>
+              </View>
+            </Animated.View>
+          )}
+
+          {isTracking && foundOrder && trackingSteps.length > 0 && (
             <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.trackingCard}>
               <View style={styles.trackingHeader}>
                 <MaterialCommunityIcons name="package-variant" size={22} color={Colors.light.primary} />
-                <Text style={styles.trackingId}>Tracking: {trackingNumber}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.trackingId}>{foundOrder.trackingNumber}</Text>
+                  {foundOrder.customerName ? (
+                    <Text style={styles.trackingCustomer}>{foundOrder.customerName}</Text>
+                  ) : null}
+                </View>
               </View>
 
               <View style={styles.routeRow}>
@@ -174,20 +205,13 @@ export default function TrackOrdersScreen() {
                           styles.stepCircle,
                           step.completed
                             ? { backgroundColor: Colors.light.primary }
-                            : step.active
-                            ? { backgroundColor: Colors.light.primaryLight, borderWidth: 2, borderColor: Colors.light.primary }
                             : { backgroundColor: "#E5E7EB" },
                         ]}
                       >
                         {step.completed ? (
                           <Ionicons name="checkmark" size={14} color="#fff" />
                         ) : (
-                          <View
-                            style={[
-                              styles.stepInner,
-                              step.active ? { backgroundColor: Colors.light.primary } : {},
-                            ]}
-                          />
+                          <View style={styles.stepInner} />
                         )}
                       </View>
                       {index < trackingSteps.length - 1 && (
@@ -205,7 +229,7 @@ export default function TrackOrdersScreen() {
                       <Text
                         style={[
                           styles.stepTitle,
-                          step.completed || step.active
+                          step.completed
                             ? { color: Colors.light.text }
                             : { color: Colors.light.textSecondary },
                         ]}
@@ -225,7 +249,7 @@ export default function TrackOrdersScreen() {
             </Animated.View>
           )}
 
-          {!isTracking && (
+          {!isTracking && !notFound && (
             <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.emptyState}>
               <MaterialCommunityIcons
                 name="truck-fast-outline"
@@ -273,6 +297,14 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: "Poppins_600SemiBold",
     color: Colors.light.textLight,
+  },
+  manageButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   content: {
     flex: 1,
@@ -329,6 +361,32 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  notFoundCard: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    backgroundColor: Colors.light.warning + "15",
+    borderRadius: 14,
+    padding: 16,
+    marginTop: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.warning + "30",
+  },
+  notFoundText: {
+    flex: 1,
+  },
+  notFoundTitle: {
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
+    color: Colors.light.text,
+  },
+  notFoundSubtitle: {
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
+    color: Colors.light.textSecondary,
+    marginTop: 4,
+    lineHeight: 18,
+  },
   trackingCard: {
     backgroundColor: Colors.light.card,
     borderRadius: 16,
@@ -345,13 +403,19 @@ const styles = StyleSheet.create({
   trackingHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
     marginBottom: 16,
   },
   trackingId: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
     color: Colors.light.text,
+  },
+  trackingCustomer: {
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
+    color: Colors.light.textSecondary,
+    marginTop: 1,
   },
   routeRow: {
     flexDirection: "row",
