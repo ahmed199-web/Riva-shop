@@ -94,23 +94,23 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.bannerWrapper}>
-        <Image source={bannerImage} style={styles.bannerImage} contentFit="cover" />
-        <LinearGradient
-          colors={["transparent", "rgba(0,0,0,0.85)"]}
-          style={styles.bannerGradient}
-          start={{ x: 0, y: 0.3 }}
-          end={{ x: 0, y: 1 }}
-        />
-        <View style={[styles.bannerOverlay, { paddingTop: topInset + 10 }]}>
-          <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoContainer}>
-            <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
-          </Animated.View>
-          <Animated.Text entering={FadeInUp.delay(300).springify()} style={styles.brandTagline}>
-            Riva Shop
-          </Animated.Text>
+      <View style={styles.bannerSection}>
+        <View style={styles.bannerWrapper}>
+          <Image source={bannerImage} style={styles.bannerImage} contentFit="cover" />
+          <LinearGradient
+            colors={["transparent", "rgba(0,0,0,0.85)"]}
+            style={styles.bannerGradient}
+            start={{ x: 0, y: 0.3 }}
+            end={{ x: 0, y: 1 }}
+          />
+          <View style={styles.headerCurve} />
         </View>
-        <View style={styles.headerCurve} />
+        <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoFloating}>
+          <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
+        </Animated.View>
+        <Animated.Text entering={FadeInUp.delay(300).springify()} style={styles.brandTagline}>
+          Riva Shop
+        </Animated.Text>
       </View>
 
       <View style={[styles.menuContainer, { paddingBottom: bottomInset + 16 }]}>
@@ -134,6 +134,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.light.background,
   },
+  bannerSection: {
+    alignItems: "center",
+  },
   bannerWrapper: {
     position: "relative",
     width: "100%",
@@ -150,14 +153,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: "60%",
   },
-  bannerOverlay: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 30,
-    alignItems: "center",
-    paddingBottom: 16,
-  },
   headerCurve: {
     position: "absolute",
     bottom: 0,
@@ -168,19 +163,31 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
   },
-  logoContainer: {
-    marginBottom: 12,
+  logoFloating: {
+    marginTop: -55,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 3,
+    borderColor: "#fff",
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 8,
   },
   logoImage: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
+    width: "100%",
+    height: "100%",
   },
   brandTagline: {
-    fontSize: 15,
-    fontFamily: "Poppins_400Regular",
-    color: "rgba(255, 255, 255, 0.85)",
-    marginTop: 2,
+    fontSize: 22,
+    fontFamily: "Poppins_700Bold",
+    color: Colors.light.primary,
+    marginTop: 8,
+    letterSpacing: 2,
+    textTransform: "uppercase",
   },
   menuContainer: {
     flex: 1,
