@@ -26,6 +26,7 @@ function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="home" options={{ headerShown: false }} />
       <Stack.Screen name="track-orders" options={{ headerShown: false }} />
       <Stack.Screen name="latest-orders" options={{ headerShown: false }} />
       <Stack.Screen name="direct-sales" options={{ headerShown: false }} />

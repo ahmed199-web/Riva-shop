@@ -1,150 +1,114 @@
-import React from "react";
+import React, { useRef } from "react";
 import {
   StyleSheet,
   Text,
   View,
-  Pressable,
-  Platform,
   Dimensions,
-  ImageSourcePropType,
+  Platform,
+  PanResponder,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons, MaterialCommunityIcons, Feather } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import Animated, {
-  FadeInDown,
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  runOnJS,
+  FadeIn,
   FadeInUp,
 } from "react-native-reanimated";
-import { Image } from "expo-image";
+import { Ionicons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
 
+const splashBg = require("@/assets/images/splash-bg.png");
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
-const bannerImage = require("@/assets/images/banner.png");
-const menuBgTrack = require("@/assets/images/menu-track.jpeg");
-const menuBgLatest = require("@/assets/images/menu-latest.jpg");
-const menuBgDirect = require("@/assets/images/menu-direct.jpg");
-const menuBgContact = require("@/assets/images/menu-contact.jpg");
 
-const { width } = Dimensions.get("window");
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+const TRACK_WIDTH = SCREEN_WIDTH - 80;
+const KNOB_SIZE = 56;
+const SLIDE_THRESHOLD = TRACK_WIDTH - KNOB_SIZE - 10;
 
-interface MenuButtonProps {
-  icon: React.ReactNode;
-  label: string;
-  subtitle: string;
-  onPress: () => void;
-  index: number;
-  bgImage: ImageSourcePropType;
-}
+export default function WelcomeScreen() {
+  const translateX = useSharedValue(0);
+  const unlocked = useRef(false);
 
-function MenuButton({ icon, label, subtitle, onPress, index, bgImage }: MenuButtonProps) {
-  const handlePress = () => {
-    if (Platform.OS !== "web") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const navigateHome = () => {
+    if (!unlocked.current) {
+      unlocked.current = true;
+      router.replace("/home");
     }
-    onPress();
   };
 
-  return (
-    <Animated.View entering={FadeInDown.delay(200 + index * 100).springify()}>
-      <Pressable
-        onPress={handlePress}
-        style={({ pressed }) => [
-          styles.menuButton,
-          { transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.9 : 1 },
-        ]}
-      >
-        <Image source={bgImage} style={styles.menuBgImage} contentFit="cover" />
-        <LinearGradient
-          colors={["rgba(255,255,255,0.88)", "rgba(255,255,255,0.75)"]}
-          style={styles.menuOverlay}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        />
-        <View style={styles.menuContent}>
-          <View style={styles.menuIconContainer}>{icon}</View>
-          <View style={styles.menuTextContainer}>
-            <Text style={styles.menuLabel}>{label}</Text>
-            <Text style={styles.menuSubtitle}>{subtitle}</Text>
-          </View>
-          <Feather name="chevron-right" size={20} color={Colors.light.primaryLight} />
-        </View>
-      </Pressable>
-    </Animated.View>
-  );
-}
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderMove: (_, gestureState) => {
+        const newX = Math.max(0, Math.min(gestureState.dx, TRACK_WIDTH - KNOB_SIZE));
+        translateX.value = newX;
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        const finalX = Math.max(0, Math.min(gestureState.dx, TRACK_WIDTH - KNOB_SIZE));
+        if (finalX >= SLIDE_THRESHOLD) {
+          translateX.value = withTiming(TRACK_WIDTH - KNOB_SIZE, { duration: 200 });
+          runOnJS(navigateHome)();
+        } else {
+          translateX.value = withSpring(0, { damping: 15, stiffness: 150 });
+        }
+      },
+    })
+  ).current;
 
-export default function HomeScreen() {
-  const insets = useSafeAreaInsets();
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
-  const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
+  const knobStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
 
-  const menuItems = [
-    {
-      icon: <MaterialCommunityIcons name="truck-delivery-outline" size={26} color={Colors.light.textLight} />,
-      label: "Track Customer Orders",
-      subtitle: "Track shipments from China to Iraq",
-      route: "/track-orders" as const,
-      bg: menuBgTrack,
-    },
-    {
-      icon: <Ionicons name="receipt-outline" size={26} color={Colors.light.textLight} />,
-      label: "Latest Orders",
-      subtitle: "View most recent customer orders",
-      route: "/latest-orders" as const,
-      bg: menuBgLatest,
-    },
-    {
-      icon: <MaterialCommunityIcons name="shopping-outline" size={26} color={Colors.light.textLight} />,
-      label: "Direct Sales",
-      subtitle: "Browse items available for purchase",
-      route: "/direct-sales" as const,
-      bg: menuBgDirect,
-    },
-    {
-      icon: <Ionicons name="chatbubbles-outline" size={26} color={Colors.light.textLight} />,
-      label: "Contact Us",
-      subtitle: "Reach us on social media",
-      route: "/contact" as const,
-      bg: menuBgContact,
-    },
-  ];
+  const textOpacityStyle = useAnimatedStyle(() => ({
+    opacity: 1 - translateX.value / (TRACK_WIDTH - KNOB_SIZE),
+  }));
 
   return (
     <View style={styles.container}>
-      <View style={styles.bannerSection}>
-        <View style={styles.bannerWrapper}>
-          <Image source={bannerImage} style={styles.bannerImage} contentFit="cover" />
-          <LinearGradient
-            colors={["transparent", "rgba(0,0,0,0.85)"]}
-            style={styles.bannerGradient}
-            start={{ x: 0, y: 0.3 }}
-            end={{ x: 0, y: 1 }}
-          />
-          <View style={styles.headerCurve} />
-        </View>
-        <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoFloating}>
-          <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
+      <Image source={splashBg} style={styles.bgImage} contentFit="cover" />
+      <LinearGradient
+        colors={["transparent", "rgba(0,0,0,0.7)"]}
+        style={styles.gradient}
+        start={{ x: 0, y: 0.4 }}
+        end={{ x: 0, y: 1 }}
+      />
+
+      <View style={styles.content}>
+        <Animated.View entering={FadeIn.delay(300).duration(800)} style={styles.logoWrapper}>
+          <Image source={rivaLogo} style={styles.logo} contentFit="cover" />
         </Animated.View>
-        <Animated.Text entering={FadeInUp.delay(300).springify()} style={styles.brandTagline}>
+
+        <Animated.Text entering={FadeInUp.delay(500).duration(600)} style={styles.title}>
           Riva Shop
+        </Animated.Text>
+        <Animated.Text entering={FadeInUp.delay(700).duration(600)} style={styles.subtitle}>
+          Online Shopping
         </Animated.Text>
       </View>
 
-      <View style={[styles.menuContainer, { paddingBottom: bottomInset + 16 }]}>
-        {menuItems.map((item, index) => (
-          <MenuButton
-            key={item.route}
-            icon={item.icon}
-            label={item.label}
-            subtitle={item.subtitle}
-            onPress={() => router.push(item.route)}
-            index={index}
-            bgImage={item.bg}
-          />
-        ))}
-      </View>
+      <Animated.View entering={FadeInUp.delay(900).duration(600)} style={styles.sliderArea}>
+        <View style={styles.sliderTrack}>
+          <Animated.Text style={[styles.sliderText, textOpacityStyle]}>
+            Slide to Start
+          </Animated.Text>
+          <Animated.View style={[styles.knob, knobStyle]} {...panResponder.panHandlers}>
+            <LinearGradient
+              colors={[Colors.light.primary, Colors.light.gradientEnd]}
+              style={styles.knobGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Ionicons name="chevron-forward" size={28} color="#fff" />
+            </LinearGradient>
+          </Animated.View>
+        </View>
+      </Animated.View>
     </View>
   );
 }
@@ -152,112 +116,91 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: "#000",
   },
-  bannerSection: {
-    alignItems: "center",
-  },
-  bannerWrapper: {
-    position: "relative",
-    width: "100%",
-    height: 300,
-  },
-  bannerImage: {
+  bgImage: {
+    ...StyleSheet.absoluteFillObject,
     width: "100%",
     height: "100%",
   },
-  bannerGradient: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "60%",
+  gradient: {
+    ...StyleSheet.absoluteFillObject,
   },
-  headerCurve: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 24,
-    backgroundColor: Colors.light.background,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-  },
-  logoFloating: {
-    marginTop: -55,
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 3,
-    borderColor: "#fff",
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  logoImage: {
-    width: "100%",
-    height: "100%",
-  },
-  brandTagline: {
-    fontSize: 22,
-    fontFamily: "MontserratAlternates_700Bold",
-    color: Colors.light.primary,
-    marginTop: 8,
-    marginBottom: 14,
-    letterSpacing: 1,
-  },
-  menuContainer: {
+  content: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    gap: 14,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingTop: SCREEN_HEIGHT * 0.15,
   },
-  menuButton: {
-    borderRadius: 16,
+  logoWrapper: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    borderWidth: 3,
+    borderColor: "rgba(255,255,255,0.6)",
     overflow: "hidden",
-    shadowColor: Colors.light.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    marginBottom: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
     shadowRadius: 12,
-    elevation: 4,
+    elevation: 10,
   },
-  menuBgImage: {
-    ...StyleSheet.absoluteFillObject,
+  logo: {
     width: "100%",
     height: "100%",
   },
-  menuOverlay: {
-    ...StyleSheet.absoluteFillObject,
+  title: {
+    fontSize: 36,
+    fontFamily: "MontserratAlternates_700Bold",
+    color: "#fff",
+    letterSpacing: 1,
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 8,
   },
-  menuContent: {
-    flexDirection: "row",
+  subtitle: {
+    fontSize: 16,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255,255,255,0.8)",
+    marginTop: 6,
+    letterSpacing: 3,
+    textTransform: "uppercase",
+  },
+  sliderArea: {
     alignItems: "center",
-    padding: 18,
+    paddingBottom: Platform.OS === "web" ? 60 : 80,
   },
-  menuIconContainer: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: Colors.light.primary,
+  sliderTrack: {
+    width: TRACK_WIDTH,
+    height: KNOB_SIZE,
+    borderRadius: KNOB_SIZE / 2,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  sliderText: {
+    fontSize: 15,
+    fontFamily: "Poppins_500Medium",
+    color: "rgba(255,255,255,0.7)",
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    position: "absolute",
+  },
+  knob: {
+    position: "absolute",
+    left: 0,
+    width: KNOB_SIZE,
+    height: KNOB_SIZE,
+    borderRadius: KNOB_SIZE / 2,
+    overflow: "hidden",
+  },
+  knobGradient: {
+    width: "100%",
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 14,
-  },
-  menuTextContainer: {
-    flex: 1,
-  },
-  menuLabel: {
-    fontSize: 16,
-    fontFamily: "Poppins_600SemiBold",
-    color: Colors.light.text,
-  },
-  menuSubtitle: {
-    fontSize: 12,
-    fontFamily: "Poppins_400Regular",
-    color: Colors.light.textSecondary,
-    marginTop: 2,
   },
 });
