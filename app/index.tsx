@@ -20,6 +20,7 @@ import { Image } from "expo-image";
 import Colors from "@/constants/colors";
 
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
+const bannerImage = require("@/assets/images/banner.png");
 
 const { width } = Dimensions.get("window");
 
@@ -93,13 +94,15 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[Colors.light.gradientStart, Colors.light.gradientEnd]}
-        style={styles.headerGradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      >
-        <View style={[styles.headerContent, { paddingTop: topInset + 20 }]}>
+      <View style={styles.bannerWrapper}>
+        <Image source={bannerImage} style={styles.bannerImage} contentFit="cover" />
+        <LinearGradient
+          colors={["transparent", "rgba(0,0,0,0.85)"]}
+          style={styles.bannerGradient}
+          start={{ x: 0, y: 0.3 }}
+          end={{ x: 0, y: 1 }}
+        />
+        <View style={[styles.bannerOverlay, { paddingTop: topInset + 10 }]}>
           <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoContainer}>
             <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
           </Animated.View>
@@ -108,7 +111,7 @@ export default function HomeScreen() {
           </Animated.Text>
         </View>
         <View style={styles.headerCurve} />
-      </LinearGradient>
+      </View>
 
       <View style={[styles.menuContainer, { paddingBottom: bottomInset + 16 }]}>
         {menuItems.map((item, index) => (
@@ -131,23 +134,39 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.light.background,
   },
-  headerGradient: {
-    paddingBottom: 40,
+  bannerWrapper: {
     position: "relative",
+    width: "100%",
+    height: 300,
   },
-  headerContent: {
+  bannerImage: {
+    width: "100%",
+    height: "100%",
+  },
+  bannerGradient: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "60%",
+  },
+  bannerOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 30,
     alignItems: "center",
-    paddingBottom: 30,
+    paddingBottom: 16,
   },
   headerCurve: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    height: 30,
+    height: 24,
     backgroundColor: Colors.light.background,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
   },
   logoContainer: {
     marginBottom: 12,
