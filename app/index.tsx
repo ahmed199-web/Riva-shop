@@ -6,6 +6,7 @@ import {
   Pressable,
   Platform,
   Dimensions,
+  ImageSourcePropType,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -21,6 +22,10 @@ import Colors from "@/constants/colors";
 
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
 const bannerImage = require("@/assets/images/banner.png");
+const menuBgTrack = require("@/assets/images/menu-track.jpeg");
+const menuBgLatest = require("@/assets/images/menu-latest.jpg");
+const menuBgDirect = require("@/assets/images/menu-direct.jpg");
+const menuBgContact = require("@/assets/images/menu-contact.jpg");
 
 const { width } = Dimensions.get("window");
 
@@ -30,9 +35,10 @@ interface MenuButtonProps {
   subtitle: string;
   onPress: () => void;
   index: number;
+  bgImage: ImageSourcePropType;
 }
 
-function MenuButton({ icon, label, subtitle, onPress, index }: MenuButtonProps) {
+function MenuButton({ icon, label, subtitle, onPress, index, bgImage }: MenuButtonProps) {
   const handlePress = () => {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -49,12 +55,21 @@ function MenuButton({ icon, label, subtitle, onPress, index }: MenuButtonProps) 
           { transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.9 : 1 },
         ]}
       >
-        <View style={styles.menuIconContainer}>{icon}</View>
-        <View style={styles.menuTextContainer}>
-          <Text style={styles.menuLabel}>{label}</Text>
-          <Text style={styles.menuSubtitle}>{subtitle}</Text>
+        <Image source={bgImage} style={styles.menuBgImage} contentFit="cover" />
+        <LinearGradient
+          colors={["rgba(255,255,255,0.88)", "rgba(255,255,255,0.75)"]}
+          style={styles.menuOverlay}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        />
+        <View style={styles.menuContent}>
+          <View style={styles.menuIconContainer}>{icon}</View>
+          <View style={styles.menuTextContainer}>
+            <Text style={styles.menuLabel}>{label}</Text>
+            <Text style={styles.menuSubtitle}>{subtitle}</Text>
+          </View>
+          <Feather name="chevron-right" size={20} color={Colors.light.primaryLight} />
         </View>
-        <Feather name="chevron-right" size={20} color={Colors.light.primaryLight} />
       </Pressable>
     </Animated.View>
   );
@@ -71,24 +86,28 @@ export default function HomeScreen() {
       label: "Track Customer Orders",
       subtitle: "Track shipments from China to Iraq",
       route: "/track-orders" as const,
+      bg: menuBgTrack,
     },
     {
       icon: <Ionicons name="receipt-outline" size={26} color={Colors.light.textLight} />,
       label: "Latest Orders",
       subtitle: "View most recent customer orders",
       route: "/latest-orders" as const,
+      bg: menuBgLatest,
     },
     {
       icon: <MaterialCommunityIcons name="shopping-outline" size={26} color={Colors.light.textLight} />,
       label: "Direct Sales",
       subtitle: "Browse items available for purchase",
       route: "/direct-sales" as const,
+      bg: menuBgDirect,
     },
     {
       icon: <Ionicons name="chatbubbles-outline" size={26} color={Colors.light.textLight} />,
       label: "Contact Us",
       subtitle: "Reach us on social media",
       route: "/contact" as const,
+      bg: menuBgContact,
     },
   ];
 
@@ -122,6 +141,7 @@ export default function HomeScreen() {
             subtitle={item.subtitle}
             onPress={() => router.push(item.route)}
             index={index}
+            bgImage={item.bg}
           />
         ))}
       </View>
@@ -183,10 +203,11 @@ const styles = StyleSheet.create({
   },
   brandTagline: {
     fontSize: 22,
-    fontFamily: "DancingScript_700Bold",
+    fontFamily: "MontserratAlternates_700Bold",
     color: Colors.light.primary,
     marginTop: 8,
     marginBottom: 14,
+    letterSpacing: 1,
   },
   menuContainer: {
     flex: 1,
@@ -195,18 +216,26 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   menuButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.light.card,
     borderRadius: 16,
-    padding: 18,
+    overflow: "hidden",
     shadowColor: Colors.light.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.1,
     shadowRadius: 12,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    elevation: 4,
+  },
+  menuBgImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+  menuOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  menuContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 18,
   },
   menuIconContainer: {
     width: 50,

@@ -16,6 +16,9 @@ import {
 import {
   DancingScript_700Bold,
 } from "@expo-google-fonts/dancing-script";
+import {
+  MontserratAlternates_700Bold,
+} from "@expo-google-fonts/montserrat-alternates";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -39,6 +42,7 @@ export default function RootLayout() {
     Poppins_600SemiBold,
     Poppins_700Bold,
     DancingScript_700Bold,
+    MontserratAlternates_700Bold,
   });
 
   useEffect(() => {
