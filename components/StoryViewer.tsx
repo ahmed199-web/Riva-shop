@@ -9,9 +9,10 @@ import {
   Platform,
   StatusBar,
   Linking,
+  ScrollView,
 } from "react-native";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   useSharedValue,
@@ -23,12 +24,27 @@ import Animated, {
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { useStories, Story } from "@/contexts/StoryContext";
+import { useStories, Story, StoryCategory } from "@/contexts/StoryContext";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 const STORY_DURATION = 5000;
+
+const CATEGORIES: { key: StoryCategory; translationKey: string; icon: string; iconLib: "ionicons" | "mci" }[] = [
+  { key: "womens_clothing", translationKey: "catWomensClothing", icon: "tshirt-crew-outline", iconLib: "mci" },
+  { key: "accessories", translationKey: "catAccessories", icon: "diamond-stone", iconLib: "mci" },
+  { key: "hijabs_hats", translationKey: "catHijabsHats", icon: "hat-fedora", iconLib: "mci" },
+  { key: "lingerie", translationKey: "catLingerie", icon: "hanger", iconLib: "mci" },
+  { key: "shoes", translationKey: "catShoes", icon: "shoe-heel", iconLib: "mci" },
+  { key: "public_post", translationKey: "catPublicPost", icon: "earth-outline", iconLib: "ionicons" },
+];
+
+function getCategoryLabel(category: StoryCategory | undefined, language: string): string {
+  const cat = CATEGORIES.find((c) => c.key === category);
+  if (!cat) return t("catPublicPost", language as any);
+  return t(cat.translationKey as any, language as any);
+}
 
 interface StoryViewerProps {
   visible: boolean;
@@ -91,6 +107,109 @@ const progressStyles = StyleSheet.create({
   },
 });
 
+interface CategoryPickerProps {
+  visible: boolean;
+  onSelect: (category: StoryCategory) => void;
+  onClose: () => void;
+  language: string;
+}
+
+function CategoryPicker({ visible, onSelect, onClose, language }: CategoryPickerProps) {
+  const isRTL = language === "ar";
+
+  if (!visible) return null;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={catStyles.backdrop} onPress={onClose}>
+        <Pressable style={catStyles.sheet} onPress={(e) => e.stopPropagation()}>
+          <Text style={[catStyles.title, isRTL && { textAlign: "right" }]}>
+            {t("selectCategory", language as any)}
+          </Text>
+          <ScrollView showsVerticalScrollIndicator={false}>
+            {CATEGORIES.map((cat) => (
+              <Pressable
+                key={cat.key}
+                style={({ pressed }) => [
+                  catStyles.option,
+                  isRTL && { flexDirection: "row-reverse" },
+                  pressed && { backgroundColor: "rgba(212,160,232,0.15)" },
+                ]}
+                onPress={() => {
+                  if (Platform.OS !== "web") {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }
+                  onSelect(cat.key);
+                }}
+              >
+                <View style={catStyles.optionIcon}>
+                  {cat.iconLib === "mci" ? (
+                    <MaterialCommunityIcons name={cat.icon as any} size={24} color="#D4A0E8" />
+                  ) : (
+                    <Ionicons name={cat.icon as any} size={24} color="#D4A0E8" />
+                  )}
+                </View>
+                <Text style={[catStyles.optionText, isRTL && { textAlign: "right" }]}>
+                  {t(cat.translationKey as any, language as any)}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const catStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 30,
+  },
+  sheet: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: "#1A1A2E",
+    borderRadius: 20,
+    padding: 20,
+    maxHeight: 420,
+  },
+  title: {
+    fontSize: 18,
+    fontFamily: "Poppins_700Bold",
+    color: "#E4C1F0",
+    marginBottom: 16,
+    textAlign: "center",
+  },
+  option: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  optionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(212,160,232,0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(212,160,232,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  optionText: {
+    fontSize: 16,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#E4C1F0",
+    flex: 1,
+  },
+});
+
 export default function StoryViewer({ visible, onClose, initialIndex = 0 }: StoryViewerProps) {
   const { stories, addStory, deleteStory } = useStories();
   const { language } = useAppSettings();
@@ -98,11 +217,13 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
   const topInset = Platform.OS === "web" ? 67 : insets.top;
   const [activeIndex, setActiveIndex] = useState(initialIndex);
   const [showMenu, setShowMenu] = useState(false);
+  const [showCategoryPicker, setShowCategoryPicker] = useState(false);
 
   useEffect(() => {
     if (visible) {
       setActiveIndex(initialIndex);
       setShowMenu(false);
+      setShowCategoryPicker(false);
     }
   }, [visible, initialIndex]);
 
@@ -135,7 +256,12 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
     [goPrev, goNext, showMenu]
   );
 
-  const handleAddStory = async () => {
+  const handleAddStoryPress = () => {
+    setShowCategoryPicker(true);
+  };
+
+  const handleCategorySelected = async (category: StoryCategory) => {
+    setShowCategoryPicker(false);
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
@@ -144,7 +270,7 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
     });
 
     if (!result.canceled && result.assets?.[0]) {
-      await addStory(result.assets[0].uri);
+      await addStory(result.assets[0].uri, category);
       if (Platform.OS !== "web") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
@@ -258,6 +384,14 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
           </View>
         </View>
 
+        {currentStory && (
+          <View style={storyStyles.categoryBadge}>
+            <Text style={storyStyles.categoryBadgeText}>
+              {getCategoryLabel(currentStory.category, language)}
+            </Text>
+          </View>
+        )}
+
         {showMenu && (
           <Animated.View
             entering={FadeIn.duration(150)}
@@ -281,12 +415,19 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
             <Ionicons name="logo-whatsapp" size={24} color="#fff" />
             <Text style={storyStyles.whatsappBtnText}>{t("bookViaWhatsApp", language)}</Text>
           </Pressable>
-          <Pressable onPress={handleAddStory} style={storyStyles.addBtn}>
+          <Pressable onPress={handleAddStoryPress} style={storyStyles.addBtn}>
             <Ionicons name="add-circle" size={28} color="#fff" />
             <Text style={storyStyles.addBtnText}>{t("addStory", language)}</Text>
           </Pressable>
         </View>
       </View>
+
+      <CategoryPicker
+        visible={showCategoryPicker}
+        onSelect={handleCategorySelected}
+        onClose={() => setShowCategoryPicker(false)}
+        language={language}
+      />
     </Modal>
   );
 }
@@ -378,6 +519,23 @@ const storyStyles = StyleSheet.create({
   },
   headerBtn: {
     padding: 4,
+  },
+  categoryBadge: {
+    position: "absolute",
+    top: 120,
+    alignSelf: "center",
+    zIndex: 10,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(212,160,232,0.3)",
+  },
+  categoryBadgeText: {
+    fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#E4C1F0",
   },
   menu: {
     position: "absolute",

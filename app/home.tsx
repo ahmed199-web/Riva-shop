@@ -14,7 +14,6 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import * as ImagePicker from "expo-image-picker";
 import Animated, {
   FadeInDown,
   FadeInUp,
@@ -159,7 +158,7 @@ export default function HomeScreen() {
   const topInset = Platform.OS === "web" ? 67 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
   const { language, isDark, toggleLanguage, toggleDarkMode } = useAppSettings();
-  const { stories, hasStories, addStory } = useStories();
+  const { hasStories } = useStories();
   const colors = getColors(isDark);
   const isRTL = language === "ar";
   const [showStoryViewer, setShowStoryViewer] = useState(false);
@@ -171,23 +170,11 @@ export default function HomeScreen() {
     setShowStoryViewer(true);
   };
 
-  const handleAddStory = async () => {
+  const handleAddStory = () => {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [9, 16],
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets?.[0]) {
-      await addStory(result.assets[0].uri);
-      if (Platform.OS !== "web") {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-    }
+    setShowStoryViewer(true);
   };
 
   const menuItems = [
