@@ -259,7 +259,7 @@ export default function TrackOrdersScreen() {
 
               <View style={styles.stepsContainer}>
                 {trackingSteps.map((step, index) => (
-                  <View key={index} style={[styles.stepRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+                  <View key={index} style={[styles.stepRow, { flexDirection: isRTL ? "row" : "row-reverse" }]}>
                     <View style={styles.stepIndicator}>
                       <View
                         style={[
