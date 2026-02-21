@@ -412,29 +412,29 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
 
         <View style={storyStyles.bottomBar}>
           {currentStory && (
-            <View style={storyStyles.storyInfoRow}>
+            <View style={storyStyles.whatsappRow}>
               <View style={storyStyles.categoryBadge}>
                 <Text style={storyStyles.categoryBadgeText}>
                   {getCategoryLabel(currentStory.category, language)}
                 </Text>
               </View>
+              <Pressable
+                onPress={() => {
+                  Linking.openURL("https://wa.me/9647783371599");
+                }}
+                style={storyStyles.whatsappBtn}
+              >
+                <Ionicons name="logo-whatsapp" size={22} color="#fff" />
+                <Text style={storyStyles.whatsappBtnText}>{t("bookViaWhatsApp", language)}</Text>
+              </Pressable>
               <View style={storyStyles.viewsBadge}>
-                <Ionicons name="eye-outline" size={16} color="rgba(255,255,255,0.8)" />
+                <Ionicons name="eye-outline" size={15} color="rgba(255,255,255,0.8)" />
                 <Text style={storyStyles.viewsText}>
-                  {currentStory.views ?? 0} {t("storyViews", language)}
+                  {currentStory.views ?? 0}
                 </Text>
               </View>
             </View>
           )}
-          <Pressable
-            onPress={() => {
-              Linking.openURL("https://wa.me/9647783371599");
-            }}
-            style={storyStyles.whatsappBtn}
-          >
-            <Ionicons name="logo-whatsapp" size={24} color="#fff" />
-            <Text style={storyStyles.whatsappBtnText}>{t("bookViaWhatsApp", language)}</Text>
-          </Pressable>
           <Pressable onPress={handleAddStoryPress} style={storyStyles.addBtn}>
             <Ionicons name="add-circle" size={28} color="#fff" />
             <Text style={storyStyles.addBtnText}>{t("addStory", language)}</Text>
@@ -540,16 +540,17 @@ const storyStyles = StyleSheet.create({
   headerBtn: {
     padding: 4,
   },
-  storyInfoRow: {
+  whatsappRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
-    marginBottom: 4,
+    gap: 8,
+    width: "100%",
+    paddingHorizontal: 12,
   },
   categoryBadge: {
     backgroundColor: "rgba(0,0,0,0.55)",
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
