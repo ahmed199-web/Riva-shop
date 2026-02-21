@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   StyleSheet,
   Text,
@@ -17,6 +17,13 @@ import * as Haptics from "expo-haptics";
 import Animated, {
   FadeInDown,
   FadeInUp,
+  FadeIn,
+  FadeOut,
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+  Easing,
 } from "react-native-reanimated";
 import { Image } from "expo-image";
 import { getColors } from "@/constants/colors";
@@ -32,6 +39,10 @@ const menuBgContact = require("@/assets/images/menu-contact.jpg");
 
 const { width } = Dimensions.get("window");
 
+const LOGO_SIZE = 100;
+const RING_SIZE = LOGO_SIZE + 12;
+const RING_BORDER = 3;
+
 interface MenuButtonProps {
   icon: React.ReactNode;
   label: string;
@@ -43,34 +54,94 @@ interface MenuButtonProps {
 }
 
 function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: MenuButtonProps) {
+  const [showBubble, setShowBubble] = useState(false);
+  const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (bubbleTimer.current) clearTimeout(bubbleTimer.current);
+    };
+  }, []);
+
   const handlePress = () => {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-    onPress();
+    setShowBubble(true);
+    bubbleTimer.current = setTimeout(() => {
+      setShowBubble(false);
+      onPress();
+    }, 600);
   };
 
   return (
     <Animated.View entering={FadeInDown.delay(200 + index * 100).springify()}>
-      <Pressable
-        onPress={handlePress}
-        style={({ pressed }) => [
-          styles.menuButton,
-          { transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.9 : 1 },
-        ]}
-      >
-        <Image source={bgImage} style={styles.menuBgImage} contentFit="cover" />
-        <View style={styles.menuOverlay} />
-        <View style={[styles.menuContent, isRTL && styles.menuContentRTL]}>
-          <View style={[styles.menuIconContainer, isRTL ? { marginLeft: 16, marginRight: 0 } : {}]}>{icon}</View>
-          <View style={[styles.menuTextContainer, isRTL && { alignItems: "flex-end" }]}>
-            <Text style={[styles.menuLabel, isRTL && { textAlign: "right" }]}>{label}</Text>
-            <Text style={[styles.menuSubtitle, isRTL && { textAlign: "right" }]}>{subtitle}</Text>
+      <View style={{ position: "relative" }}>
+        <Pressable
+          onPress={handlePress}
+          style={({ pressed }) => [
+            styles.menuButton,
+            { transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.9 : 1 },
+          ]}
+        >
+          <Image source={bgImage} style={styles.menuBgImage} contentFit="cover" />
+          <View style={styles.menuOverlay} />
+          <View style={[styles.menuContent, isRTL && styles.menuContentRTL]}>
+            <View style={[styles.menuIconContainer, isRTL ? { marginLeft: 16, marginRight: 0 } : {}]}>{icon}</View>
+            <View style={[styles.menuTextContainer, isRTL && { alignItems: "flex-end" }]}>
+              <Text style={[styles.menuLabel, isRTL && { textAlign: "right" }]}>{label}</Text>
+              <Text style={[styles.menuSubtitle, isRTL && { textAlign: "right" }]}>{subtitle}</Text>
+            </View>
+            <Feather name={isRTL ? "chevron-left" : "chevron-right"} size={20} color="#D4A0E8" />
           </View>
-          <Feather name={isRTL ? "chevron-left" : "chevron-right"} size={20} color="#D4A0E8" />
-        </View>
-      </Pressable>
+        </Pressable>
+
+        {showBubble && (
+          <Animated.View
+            entering={FadeIn.duration(200)}
+            exiting={FadeOut.duration(150)}
+            style={[styles.bubble, isRTL ? { right: 16 } : { left: 16 }]}
+          >
+            <View style={styles.bubbleInner}>
+              <Text style={styles.bubbleText}>{label}</Text>
+            </View>
+            <View style={[styles.bubbleArrow, isRTL ? { right: 14 } : { left: 14 }]} />
+          </Animated.View>
+        )}
+      </View>
     </Animated.View>
+  );
+}
+
+function StoryRing({ children }: { children: React.ReactNode }) {
+  const rotation = useSharedValue(0);
+
+  useEffect(() => {
+    rotation.value = withRepeat(
+      withTiming(360, { duration: 4000, easing: Easing.linear }),
+      -1,
+      false
+    );
+  }, []);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value}deg` }],
+  }));
+
+  return (
+    <View style={styles.storyRingWrapper}>
+      <Animated.View style={[styles.storyRingOuter, animatedStyle]}>
+        <LinearGradient
+          colors={["#F58529", "#DD2A7B", "#8134AF", "#515BD4", "#DD2A7B", "#F58529"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.storyRingGradient}
+        />
+      </Animated.View>
+      <View style={styles.storyRingGap}>
+        {children}
+      </View>
+    </View>
   );
 }
 
@@ -133,8 +204,12 @@ export default function HomeScreen() {
             <Text style={styles.toggleText}>{language === "ar" ? "EN" : "عربي"}</Text>
           </Pressable>
 
-          <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoFloating}>
-            <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
+          <Animated.View entering={FadeInUp.delay(100).springify()}>
+            <StoryRing>
+              <View style={styles.logoFloating}>
+                <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
+              </View>
+            </StoryRing>
           </Animated.View>
 
           <Pressable onPress={toggleDarkMode} style={styles.toggleBtn}>
@@ -203,7 +278,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 16,
-    marginTop: -55,
+    marginTop: -60,
   },
   toggleBtn: {
     flexDirection: "row",
@@ -221,18 +296,38 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_600SemiBold",
     color: "#D4A0E8",
   },
-  logoFloating: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 2.5,
-    borderColor: "rgba(212,160,232,0.5)",
+  storyRingWrapper: {
+    width: RING_SIZE,
+    height: RING_SIZE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  storyRingOuter: {
+    position: "absolute",
+    width: RING_SIZE,
+    height: RING_SIZE,
+    borderRadius: RING_SIZE / 2,
     overflow: "hidden",
-    shadowColor: "#D4A0E8",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 8,
+  },
+  storyRingGradient: {
+    width: "100%",
+    height: "100%",
+  },
+  storyRingGap: {
+    width: RING_SIZE - RING_BORDER * 2,
+    height: RING_SIZE - RING_BORDER * 2,
+    borderRadius: (RING_SIZE - RING_BORDER * 2) / 2,
+    borderWidth: 2.5,
+    borderColor: "#050E3C",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  logoFloating: {
+    width: LOGO_SIZE - 6,
+    height: LOGO_SIZE - 6,
+    borderRadius: (LOGO_SIZE - 6) / 2,
+    overflow: "hidden",
   },
   logoImage: {
     width: "100%",
@@ -301,5 +396,33 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_400Regular",
     color: "rgba(255,255,255,0.5)",
     marginTop: 3,
+  },
+  bubble: {
+    position: "absolute",
+    top: -44,
+    zIndex: 10,
+  },
+  bubbleInner: {
+    backgroundColor: "rgba(0,0,0,0.88)",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  bubbleText: {
+    fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#E4C1F0",
+  },
+  bubbleArrow: {
+    position: "absolute",
+    bottom: -6,
+    width: 0,
+    height: 0,
+    borderLeftWidth: 7,
+    borderRightWidth: 7,
+    borderTopWidth: 7,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    borderTopColor: "rgba(0,0,0,0.88)",
   },
 });
