@@ -59,6 +59,11 @@ const translations = {
   connectMessage: { ar: "تواصل معنا على منصات التواصل الاجتماعي", en: "Connect with us on social media" },
   title: { ar: "العنوان", en: "Title" },
   price: { ar: "السعر", en: "Price" },
+  addStory: { ar: "إضافة ستوري", en: "Add Story" },
+  noStories: { ar: "لا توجد قصص", en: "No stories" },
+  tapToAddStory: { ar: "اضغط + لإضافة ستوري", en: "Tap + to add a story" },
+  storyAdded: { ar: "تمت إضافة الستوري", en: "Story added" },
+  deleteStory: { ar: "حذف الستوري", en: "Delete story" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {

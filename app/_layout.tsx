@@ -7,6 +7,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
 import { AppSettingsProvider } from "@/contexts/AppSettingsContext";
+import { StoryProvider } from "@/contexts/StoryContext";
 import {
   useFonts,
   Poppins_400Regular,
@@ -65,11 +66,13 @@ export default function RootLayout() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <AppSettingsProvider>
-          <GestureHandlerRootView>
-            <KeyboardProvider>
-              <RootLayoutNav />
-            </KeyboardProvider>
-          </GestureHandlerRootView>
+          <StoryProvider>
+            <GestureHandlerRootView>
+              <KeyboardProvider>
+                <RootLayoutNav />
+              </KeyboardProvider>
+            </GestureHandlerRootView>
+          </StoryProvider>
         </AppSettingsProvider>
       </QueryClientProvider>
     </ErrorBoundary>

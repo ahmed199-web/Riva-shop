@@ -1,0 +1,422 @@
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import {
+  StyleSheet,
+  View,
+  Text,
+  Pressable,
+  Dimensions,
+  Modal,
+  Platform,
+  StatusBar,
+} from "react-native";
+import { Image } from "expo-image";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  runOnJS,
+  FadeIn,
+  FadeOut,
+} from "react-native-reanimated";
+import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import { useStories, Story } from "@/contexts/StoryContext";
+import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { t } from "@/constants/translations";
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+const STORY_DURATION = 5000;
+
+interface StoryViewerProps {
+  visible: boolean;
+  onClose: () => void;
+  initialIndex?: number;
+}
+
+function ProgressBar({
+  index,
+  activeIndex,
+  duration,
+  onFinish,
+  total,
+}: {
+  index: number;
+  activeIndex: number;
+  duration: number;
+  onFinish: () => void;
+  total: number;
+}) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    if (index === activeIndex) {
+      progress.value = 0;
+      progress.value = withTiming(1, { duration }, (finished) => {
+        if (finished) {
+          runOnJS(onFinish)();
+        }
+      });
+    } else if (index < activeIndex) {
+      progress.value = 1;
+    } else {
+      progress.value = 0;
+    }
+  }, [activeIndex, index]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    width: `${progress.value * 100}%`,
+  }));
+
+  return (
+    <View style={[progressStyles.barContainer, { width: `${(100 / total) - 1}%` }]}>
+      <Animated.View style={[progressStyles.barFill, animatedStyle]} />
+    </View>
+  );
+}
+
+const progressStyles = StyleSheet.create({
+  barContainer: {
+    height: 3,
+    backgroundColor: "rgba(255,255,255,0.3)",
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  barFill: {
+    height: "100%",
+    backgroundColor: "#fff",
+    borderRadius: 2,
+  },
+});
+
+export default function StoryViewer({ visible, onClose, initialIndex = 0 }: StoryViewerProps) {
+  const { stories, addStory, deleteStory } = useStories();
+  const { language } = useAppSettings();
+  const insets = useSafeAreaInsets();
+  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const [activeIndex, setActiveIndex] = useState(initialIndex);
+  const [showMenu, setShowMenu] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setActiveIndex(initialIndex);
+      setShowMenu(false);
+    }
+  }, [visible, initialIndex]);
+
+  const goNext = useCallback(() => {
+    if (activeIndex < stories.length - 1) {
+      setActiveIndex((prev) => prev + 1);
+    } else {
+      onClose();
+    }
+  }, [activeIndex, stories.length, onClose]);
+
+  const goPrev = useCallback(() => {
+    if (activeIndex > 0) {
+      setActiveIndex((prev) => prev - 1);
+    }
+  }, [activeIndex]);
+
+  const handleTap = useCallback(
+    (x: number) => {
+      if (showMenu) {
+        setShowMenu(false);
+        return;
+      }
+      if (x < SCREEN_WIDTH * 0.3) {
+        goPrev();
+      } else {
+        goNext();
+      }
+    },
+    [goPrev, goNext, showMenu]
+  );
+
+  const handleAddStory = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [9, 16],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets?.[0]) {
+      await addStory(result.assets[0].uri);
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    }
+  };
+
+  const handleDeleteCurrent = async () => {
+    if (stories[activeIndex]) {
+      await deleteStory(stories[activeIndex].id);
+      setShowMenu(false);
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      }
+      if (stories.length <= 1) {
+        onClose();
+      } else if (activeIndex >= stories.length - 1) {
+        setActiveIndex(Math.max(0, activeIndex - 1));
+      }
+    }
+  };
+
+  const formatTime = (timestamp: number) => {
+    const diff = Date.now() - timestamp;
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor(diff / (1000 * 60));
+    if (hours > 0) return language === "ar" ? `منذ ${hours} ساعة` : `${hours}h ago`;
+    if (minutes > 0) return language === "ar" ? `منذ ${minutes} دقيقة` : `${minutes}m ago`;
+    return language === "ar" ? "الآن" : "Just now";
+  };
+
+  if (!visible) return null;
+
+  const currentStory = stories[activeIndex];
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent={false}
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={storyStyles.container}>
+        <StatusBar barStyle="light-content" />
+
+        {currentStory ? (
+          <View style={storyStyles.storyImageContainer}>
+            <Image
+              source={{ uri: currentStory.uri }}
+              style={storyStyles.storyImage}
+              contentFit="contain"
+            />
+          </View>
+        ) : (
+          <View style={storyStyles.emptyContainer}>
+            <Ionicons name="images-outline" size={64} color="rgba(255,255,255,0.3)" />
+            <Text style={storyStyles.emptyText}>{t("noStories", language)}</Text>
+            <Text style={storyStyles.emptySubtext}>{t("tapToAddStory", language)}</Text>
+          </View>
+        )}
+
+        <Pressable
+          style={storyStyles.tapZone}
+          onPress={(e) => handleTap(e.nativeEvent.locationX)}
+        />
+
+        <View style={[storyStyles.topBar, { paddingTop: topInset + 8 }]}>
+          {stories.length > 0 && (
+            <View style={storyStyles.progressContainer}>
+              {stories.map((_, i) => (
+                <ProgressBar
+                  key={stories[i]?.id ?? i}
+                  index={i}
+                  activeIndex={activeIndex}
+                  duration={STORY_DURATION}
+                  onFinish={goNext}
+                  total={stories.length}
+                />
+              ))}
+            </View>
+          )}
+
+          <View style={storyStyles.headerRow}>
+            <View style={storyStyles.headerLeft}>
+              <View style={storyStyles.headerAvatar}>
+                <Text style={storyStyles.headerAvatarText}>R</Text>
+              </View>
+              <View>
+                <Text style={storyStyles.headerName}>Riva Shop</Text>
+                {currentStory && (
+                  <Text style={storyStyles.headerTime}>
+                    {formatTime(currentStory.timestamp)}
+                  </Text>
+                )}
+              </View>
+            </View>
+            <View style={storyStyles.headerActions}>
+              {stories.length > 0 && (
+                <Pressable
+                  onPress={() => setShowMenu(!showMenu)}
+                  style={storyStyles.headerBtn}
+                  hitSlop={12}
+                >
+                  <Ionicons name="ellipsis-vertical" size={22} color="#fff" />
+                </Pressable>
+              )}
+              <Pressable onPress={onClose} style={storyStyles.headerBtn} hitSlop={12}>
+                <Ionicons name="close" size={26} color="#fff" />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+
+        {showMenu && (
+          <Animated.View
+            entering={FadeIn.duration(150)}
+            exiting={FadeOut.duration(100)}
+            style={[storyStyles.menu, { top: topInset + 70 }]}
+          >
+            <Pressable onPress={handleDeleteCurrent} style={storyStyles.menuItem}>
+              <Ionicons name="trash-outline" size={20} color="#FF4444" />
+              <Text style={storyStyles.menuItemTextDelete}>{t("deleteStory", language)}</Text>
+            </Pressable>
+          </Animated.View>
+        )}
+
+        <View style={storyStyles.bottomBar}>
+          <Pressable onPress={handleAddStory} style={storyStyles.addBtn}>
+            <Ionicons name="add-circle" size={28} color="#fff" />
+            <Text style={storyStyles.addBtnText}>{t("addStory", language)}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const storyStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#000",
+  },
+  storyImageContainer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  storyImage: {
+    width: SCREEN_WIDTH,
+    height: SCREEN_HEIGHT,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+  },
+  emptyText: {
+    fontSize: 20,
+    fontFamily: "Poppins_600SemiBold",
+    color: "rgba(255,255,255,0.7)",
+  },
+  emptySubtext: {
+    fontSize: 14,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255,255,255,0.4)",
+  },
+  tapZone: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1,
+  },
+  topBar: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    paddingHorizontal: 12,
+  },
+  progressContainer: {
+    flexDirection: "row",
+    gap: 4,
+    marginBottom: 10,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  headerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(212,160,232,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerAvatarText: {
+    fontSize: 16,
+    fontFamily: "Poppins_700Bold",
+    color: "#fff",
+  },
+  headerName: {
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#fff",
+  },
+  headerTime: {
+    fontSize: 11,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255,255,255,0.6)",
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  headerBtn: {
+    padding: 4,
+  },
+  menu: {
+    position: "absolute",
+    right: 16,
+    backgroundColor: "rgba(30,30,30,0.95)",
+    borderRadius: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    zIndex: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  menuItemTextDelete: {
+    fontSize: 14,
+    fontFamily: "Poppins_500Medium",
+    color: "#FF4444",
+  },
+  bottomBar: {
+    position: "absolute",
+    bottom: 40,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    zIndex: 10,
+  },
+  addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+  },
+  addBtnText: {
+    fontSize: 15,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#fff",
+  },
+});
