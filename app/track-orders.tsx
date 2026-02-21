@@ -260,14 +260,25 @@ export default function TrackOrdersScreen() {
               <View style={styles.stepsContainer}>
                 {trackingSteps.map((step, index) => (
                   <View key={index} style={[styles.stepRow, { flexDirection: isRTL ? "row" : "row-reverse" }]}>
-                    <View style={styles.stepDateColumn}>
-                      {step.date ? (
-                        <Text style={[styles.stepDate, { color: step.completed ? colors.primary : colors.textSecondary }]}>
-                          {formatStepDate(step.date, language)}
-                        </Text>
-                      ) : (
-                        <Text style={styles.stepDatePlaceholder}>{" "}</Text>
-                      )}
+                    <View style={[styles.stepContent, { alignItems: isRTL ? "flex-end" : "flex-start" }]}>
+                      <Text
+                        style={[
+                          styles.stepTitle,
+                          { textAlign: isRTL ? "right" : "left" },
+                          step.completed
+                            ? { color: colors.text, fontFamily: "Poppins_600SemiBold" }
+                            : { color: colors.textSecondary, fontFamily: "Poppins_400Regular" },
+                        ]}
+                      >
+                        {step.title}
+                      </Text>
+                    </View>
+                    <View style={[styles.stepIconWrap, { backgroundColor: step.completed ? colors.primary + "15" : "#E5E7EB30" }]}>
+                      <Ionicons
+                        name={step.icon as any}
+                        size={18}
+                        color={step.completed ? colors.primary : colors.textSecondary}
+                      />
                     </View>
                     <View style={styles.stepIndicator}>
                       <View
@@ -295,25 +306,14 @@ export default function TrackOrdersScreen() {
                         />
                       )}
                     </View>
-                    <View style={[styles.stepIconWrap, { backgroundColor: step.completed ? colors.primary + "15" : "#E5E7EB30" }]}>
-                      <Ionicons
-                        name={step.icon as any}
-                        size={18}
-                        color={step.completed ? colors.primary : colors.textSecondary}
-                      />
-                    </View>
-                    <View style={[styles.stepContent, { alignItems: isRTL ? "flex-end" : "flex-start" }]}>
-                      <Text
-                        style={[
-                          styles.stepTitle,
-                          { textAlign: isRTL ? "right" : "left" },
-                          step.completed
-                            ? { color: colors.text, fontFamily: "Poppins_600SemiBold" }
-                            : { color: colors.textSecondary, fontFamily: "Poppins_400Regular" },
-                        ]}
-                      >
-                        {step.title}
-                      </Text>
+                    <View style={styles.stepDateColumn}>
+                      {step.date ? (
+                        <Text style={[styles.stepDate, { color: step.completed ? colors.primary : colors.textSecondary }]}>
+                          {formatStepDate(step.date, language)}
+                        </Text>
+                      ) : (
+                        <Text style={styles.stepDatePlaceholder}>{" "}</Text>
+                      )}
                     </View>
                   </View>
                 ))}
