@@ -2,7 +2,7 @@ export type Language = "ar" | "en";
 
 const translations = {
   rivaShop: { ar: "Riva Shop", en: "Riva Shop" },
-  onlineShopping: { ar: "تسوق اونلاين", en: "Online Shopping" },
+  onlineShopping: { ar: "الجمال والأناقة", en: "Beauty and Elegance" },
   slideToStart: { ar: "اسحب للبدء", en: "Slide to Start" },
   trackCustomerOrders: { ar: "تتبع طلبات العملاء", en: "Track Customer Orders" },
   trackSubtitle: { ar: "تتبع الشحنات من الصين إلى العراق", en: "Track shipments from China to Iraq" },
