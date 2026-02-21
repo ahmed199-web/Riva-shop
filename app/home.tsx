@@ -14,6 +14,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import Animated, {
   FadeInDown,
   FadeInUp,
@@ -28,7 +29,9 @@ import Animated, {
 import { Image } from "expo-image";
 import { getColors } from "@/constants/colors";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { useStories } from "@/contexts/StoryContext";
 import { t } from "@/constants/translations";
+import StoryViewer from "@/components/StoryViewer";
 
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
 const bannerImage = require("@/assets/images/banner.png");
@@ -113,34 +116,54 @@ function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: M
   );
 }
 
-function StoryRing({ children }: { children: React.ReactNode }) {
+function StoryRing({ hasStories, onPress, onAddStory, isDark }: { hasStories: boolean; onPress: () => void; onAddStory: () => void; isDark: boolean }) {
   const rotation = useSharedValue(0);
 
   useEffect(() => {
-    rotation.value = withRepeat(
-      withTiming(360, { duration: 4000, easing: Easing.linear }),
-      -1,
-      false
-    );
-  }, []);
+    if (hasStories) {
+      rotation.value = withRepeat(
+        withTiming(360, { duration: 4000, easing: Easing.linear }),
+        -1,
+        false
+      );
+    } else {
+      rotation.value = 0;
+    }
+  }, [hasStories]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotation.value}deg` }],
   }));
 
+  const ringGapColor = isDark ? "#050E3C" : "#F5F5F5";
+
   return (
     <View style={styles.storyRingWrapper}>
-      <Animated.View style={[styles.storyRingOuter, animatedStyle]}>
-        <LinearGradient
-          colors={["#F58529", "#DD2A7B", "#8134AF", "#515BD4", "#DD2A7B", "#F58529"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.storyRingGradient}
-        />
-      </Animated.View>
-      <View style={styles.storyRingGap}>
-        {children}
-      </View>
+      <Pressable onPress={onPress}>
+        <View style={styles.storyRingContainer}>
+          <Animated.View style={[styles.storyRingOuter, animatedStyle]}>
+            {hasStories ? (
+              <LinearGradient
+                colors={["#F58529", "#DD2A7B", "#8134AF", "#515BD4", "#DD2A7B", "#F58529"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.storyRingGradient}
+              />
+            ) : (
+              <View style={[styles.storyRingGradient, { backgroundColor: "rgba(150,150,150,0.4)" }]} />
+            )}
+          </Animated.View>
+          <View style={[styles.storyRingGap, { borderColor: ringGapColor }]}>
+            <View style={styles.logoFloating}>
+              <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
+            </View>
+          </View>
+        </View>
+      </Pressable>
+
+      <Pressable onPress={onAddStory} style={styles.addStoryBtn}>
+        <Ionicons name="add-circle" size={26} color="#D4A0E8" />
+      </Pressable>
     </View>
   );
 }
@@ -150,8 +173,36 @@ export default function HomeScreen() {
   const topInset = Platform.OS === "web" ? 67 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
   const { language, isDark, toggleLanguage, toggleDarkMode } = useAppSettings();
+  const { stories, hasStories, addStory } = useStories();
   const colors = getColors(isDark);
   const isRTL = language === "ar";
+  const [showStoryViewer, setShowStoryViewer] = useState(false);
+
+  const handleOpenStories = () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    setShowStoryViewer(true);
+  };
+
+  const handleAddStory = async () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [9, 16],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets?.[0]) {
+      await addStory(result.assets[0].uri);
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    }
+  };
 
   const menuItems = [
     {
@@ -205,11 +256,12 @@ export default function HomeScreen() {
           </Pressable>
 
           <Animated.View entering={FadeInUp.delay(100).springify()}>
-            <StoryRing>
-              <View style={styles.logoFloating}>
-                <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
-              </View>
-            </StoryRing>
+            <StoryRing
+              hasStories={hasStories}
+              onPress={handleOpenStories}
+              onAddStory={handleAddStory}
+              isDark={isDark}
+            />
           </Animated.View>
 
           <Pressable onPress={toggleDarkMode} style={styles.toggleBtn}>
@@ -237,6 +289,11 @@ export default function HomeScreen() {
           />
         ))}
       </View>
+
+      <StoryViewer
+        visible={showStoryViewer}
+        onClose={() => setShowStoryViewer(false)}
+      />
     </View>
   );
 }
@@ -298,6 +355,11 @@ const styles = StyleSheet.create({
   },
   storyRingWrapper: {
     width: RING_SIZE,
+    height: RING_SIZE + 10,
+    alignItems: "center",
+  },
+  storyRingContainer: {
+    width: RING_SIZE,
     height: RING_SIZE,
     alignItems: "center",
     justifyContent: "center",
@@ -318,7 +380,6 @@ const styles = StyleSheet.create({
     height: RING_SIZE - RING_BORDER * 2,
     borderRadius: (RING_SIZE - RING_BORDER * 2) / 2,
     borderWidth: 2.5,
-    borderColor: "#050E3C",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
@@ -332,6 +393,17 @@ const styles = StyleSheet.create({
   logoImage: {
     width: "100%",
     height: "100%",
+  },
+  addStoryBtn: {
+    position: "absolute",
+    bottom: -2,
+    right: -2,
+    backgroundColor: "#050E3C",
+    borderRadius: 14,
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
   },
   brandTagline: {
     fontSize: 22,
