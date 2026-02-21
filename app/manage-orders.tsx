@@ -50,7 +50,7 @@ const STEP_ICONS = [
   "checkmark-done-outline",
   "bus-outline",
   "layers-outline",
-  "bicycle-outline",
+  "car-outline",
 ];
 
 function getAutoPercent(step: number): number {

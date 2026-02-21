@@ -56,7 +56,7 @@ const STEP_ICONS = [
   "checkmark-done-outline",
   "bus-outline",
   "layers-outline",
-  "bicycle-outline",
+  "car-outline",
 ];
 
 const STEP_KEYS: (keyof typeof import("@/constants/translations"))[] = [
