@@ -37,6 +37,7 @@ const CATEGORIES: { key: StoryCategory; translationKey: string; icon: string; ic
   { key: "hijabs_hats", translationKey: "catHijabsHats", icon: "hat-fedora", iconLib: "mci" },
   { key: "lingerie", translationKey: "catLingerie", icon: "hanger", iconLib: "mci" },
   { key: "shoes", translationKey: "catShoes", icon: "shoe-heel", iconLib: "mci" },
+  { key: "makeup", translationKey: "catMakeup", icon: "brush", iconLib: "mci" },
   { key: "public_post", translationKey: "catPublicPost", icon: "earth-outline", iconLib: "ionicons" },
 ];
 

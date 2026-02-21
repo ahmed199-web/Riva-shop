@@ -8,6 +8,7 @@ export type StoryCategory =
   | "hijabs_hats"
   | "lingerie"
   | "shoes"
+  | "makeup"
   | "public_post";
 
 export interface Story {

@@ -69,8 +69,9 @@ const translations = {
   catWomensClothing: { ar: "ملابس نسائية", en: "Women's Clothing" },
   catAccessories: { ar: "إكسسوارات", en: "Accessories" },
   catHijabsHats: { ar: "حجابات وقبعات", en: "Hijabs & Hats" },
-  catLingerie: { ar: "ملابس داخلية", en: "Lingerie" },
+  catLingerie: { ar: "لانجري", en: "Lingerie" },
   catShoes: { ar: "أحذية", en: "Shoes" },
+  catMakeup: { ar: "مكياج", en: "Makeup" },
   catPublicPost: { ar: "منشور عام", en: "Public Post" },
 };
 
