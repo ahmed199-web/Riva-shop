@@ -20,6 +20,10 @@ import {
 import {
   MontserratAlternates_700Bold,
 } from "@expo-google-fonts/montserrat-alternates";
+import {
+  PlayfairDisplay_600SemiBold,
+  PlayfairDisplay_700Bold,
+} from "@expo-google-fonts/playfair-display";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -45,6 +49,8 @@ export default function RootLayout() {
     Poppins_700Bold,
     DancingScript_700Bold,
     MontserratAlternates_700Bold,
+    PlayfairDisplay_600SemiBold,
+    PlayfairDisplay_700Bold,
   });
 
   useEffect(() => {

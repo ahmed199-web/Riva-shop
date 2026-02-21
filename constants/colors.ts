@@ -18,22 +18,22 @@ const purple = {
 };
 
 const dark = {
-  primary: "#C47BE4",
-  primaryDark: "#A855F7",
-  primaryLight: "#C47BE4",
-  accent: "#1E1444",
-  gradientStart: "#C47BE4",
+  primary: "#D4A0E8",
+  primaryDark: "#B068D4",
+  primaryLight: "#E4C1F0",
+  accent: "#141035",
+  gradientStart: "#D4A0E8",
   gradientEnd: "#050E3C",
   background: "#050E3C",
-  card: "#0D1B4A",
-  text: "#FFFFFF",
-  textSecondary: "#A0A8C0",
+  card: "#0D1847",
+  text: "#F0ECF8",
+  textSecondary: "#9A9FBF",
   textLight: "#FFFFFF",
-  border: "#1A2550",
-  success: "#10B981",
-  warning: "#F59E0B",
-  error: "#EF4444",
-  info: "#3B82F6",
+  border: "#1C2555",
+  success: "#34D399",
+  warning: "#FBBF24",
+  error: "#F87171",
+  info: "#60A5FA",
 };
 
 export function getColors(isDark: boolean) {

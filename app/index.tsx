@@ -77,9 +77,9 @@ export default function WelcomeScreen() {
     <View style={styles.container}>
       <Image source={splashBg} style={styles.bgImage} contentFit="cover" />
       <LinearGradient
-        colors={["transparent", "rgba(0,0,0,0.7)"]}
+        colors={["rgba(5,14,60,0.2)", "rgba(5,14,60,0.75)", "rgba(5,14,60,0.95)"]}
         style={styles.gradient}
-        start={{ x: 0, y: 0.4 }}
+        start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
       />
 
@@ -140,14 +140,14 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    borderWidth: 3,
-    borderColor: "rgba(255,255,255,0.6)",
+    borderWidth: 2.5,
+    borderColor: "rgba(212,160,232,0.6)",
     overflow: "hidden",
     marginBottom: 20,
-    shadowColor: "#000",
+    shadowColor: "#D4A0E8",
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
     elevation: 10,
   },
   logo: {
@@ -159,17 +159,18 @@ const styles = StyleSheet.create({
     fontFamily: "MontserratAlternates_700Bold",
     color: "#fff",
     letterSpacing: 1,
-    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowColor: "rgba(212,160,232,0.4)",
     textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 8,
+    textShadowRadius: 12,
   },
   subtitle: {
-    fontSize: 16,
-    fontFamily: "Poppins_400Regular",
-    color: "rgba(255,255,255,0.8)",
-    marginTop: 6,
-    letterSpacing: 3,
-    textTransform: "uppercase",
+    fontSize: 17,
+    fontFamily: "PlayfairDisplay_600SemiBold",
+    color: "#E4C1F0",
+    marginTop: 8,
+    letterSpacing: 1.5,
+    textAlign: "center",
+    paddingHorizontal: 30,
   },
   sliderArea: {
     alignItems: "center",
@@ -179,18 +180,17 @@ const styles = StyleSheet.create({
     width: TRACK_WIDTH,
     height: KNOB_SIZE,
     borderRadius: KNOB_SIZE / 2,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: "rgba(212,160,232,0.1)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
+    borderColor: "rgba(212,160,232,0.25)",
     justifyContent: "center",
     alignItems: "center",
   },
   sliderText: {
-    fontSize: 15,
-    fontFamily: "Poppins_500Medium",
-    color: "rgba(255,255,255,0.7)",
+    fontSize: 14,
+    fontFamily: "PlayfairDisplay_600SemiBold",
+    color: "rgba(228,193,240,0.7)",
     letterSpacing: 2,
-    textTransform: "uppercase",
     position: "absolute",
   },
   knob: {

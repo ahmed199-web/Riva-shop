@@ -67,7 +67,7 @@ function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: M
             <Text style={[styles.menuLabel, isRTL && { textAlign: "right" }]}>{label}</Text>
             <Text style={[styles.menuSubtitle, isRTL && { textAlign: "right" }]}>{subtitle}</Text>
           </View>
-          <Feather name={isRTL ? "chevron-left" : "chevron-right"} size={20} color="#C47BE4" />
+          <Feather name={isRTL ? "chevron-left" : "chevron-right"} size={20} color="#D4A0E8" />
         </View>
       </Pressable>
     </Animated.View>
@@ -84,28 +84,28 @@ export default function HomeScreen() {
 
   const menuItems = [
     {
-      icon: <MaterialCommunityIcons name="truck-delivery-outline" size={26} color="#C47BE4" />,
+      icon: <MaterialCommunityIcons name="truck-delivery-outline" size={26} color="#D4A0E8" />,
       label: t("trackCustomerOrders", language),
       subtitle: t("trackSubtitle", language),
       route: "/track-orders" as const,
       bg: menuBgTrack,
     },
     {
-      icon: <Ionicons name="receipt-outline" size={26} color="#C47BE4" />,
+      icon: <Ionicons name="receipt-outline" size={26} color="#D4A0E8" />,
       label: t("latestOrders", language),
       subtitle: t("latestSubtitle", language),
       route: "/latest-orders" as const,
       bg: menuBgLatest,
     },
     {
-      icon: <MaterialCommunityIcons name="shopping-outline" size={26} color="#C47BE4" />,
+      icon: <MaterialCommunityIcons name="shopping-outline" size={26} color="#D4A0E8" />,
       label: t("directSales", language),
       subtitle: t("directSubtitle", language),
       route: "/direct-sales" as const,
       bg: menuBgDirect,
     },
     {
-      icon: <Ionicons name="chatbubbles-outline" size={26} color="#C47BE4" />,
+      icon: <Ionicons name="chatbubbles-outline" size={26} color="#D4A0E8" />,
       label: t("contactUs", language),
       subtitle: t("contactSubtitle", language),
       route: "/contact" as const,
@@ -129,7 +129,7 @@ export default function HomeScreen() {
 
         <View style={styles.logoRow}>
           <Pressable onPress={toggleLanguage} style={styles.toggleBtn}>
-            <Ionicons name="language" size={16} color="#C47BE4" />
+            <Ionicons name="language" size={16} color="#D4A0E8" />
             <Text style={styles.toggleText}>{language === "ar" ? "EN" : "عربي"}</Text>
           </Pressable>
 
@@ -138,7 +138,7 @@ export default function HomeScreen() {
           </Animated.View>
 
           <Pressable onPress={toggleDarkMode} style={styles.toggleBtn}>
-            <Ionicons name={isDark ? "sunny" : "moon"} size={16} color="#C47BE4" />
+            <Ionicons name={isDark ? "sunny" : "moon"} size={16} color="#D4A0E8" />
             <Text style={styles.toggleText}>{isDark ? (language === "ar" ? "فاتح" : "Light") : (language === "ar" ? "داكن" : "Dark")}</Text>
           </Pressable>
         </View>
@@ -209,29 +209,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(196,123,228,0.12)",
+    backgroundColor: "rgba(212,160,232,0.1)",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "rgba(196,123,228,0.25)",
+    borderColor: "rgba(212,160,232,0.2)",
   },
   toggleText: {
     fontSize: 11,
     fontFamily: "Poppins_600SemiBold",
-    color: "#C47BE4",
+    color: "#D4A0E8",
   },
   logoFloating: {
     width: 100,
     height: 100,
     borderRadius: 50,
-    borderWidth: 3,
-    borderColor: "#fff",
+    borderWidth: 2.5,
+    borderColor: "rgba(212,160,232,0.5)",
     overflow: "hidden",
-    shadowColor: "#000",
+    shadowColor: "#D4A0E8",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
-    shadowRadius: 10,
+    shadowRadius: 12,
     elevation: 8,
   },
   logoImage: {
@@ -281,9 +281,9 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 14,
-    backgroundColor: "rgba(196,123,228,0.15)",
+    backgroundColor: "rgba(212,160,232,0.12)",
     borderWidth: 1,
-    borderColor: "rgba(196,123,228,0.3)",
+    borderColor: "rgba(212,160,232,0.2)",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 14,
@@ -293,13 +293,13 @@ const styles = StyleSheet.create({
   },
   menuLabel: {
     fontSize: 16,
-    fontFamily: "Poppins_600SemiBold",
-    color: "#C47BE4",
+    fontFamily: "PlayfairDisplay_700Bold",
+    color: "#E4C1F0",
   },
   menuSubtitle: {
     fontSize: 12,
     fontFamily: "Poppins_400Regular",
-    color: "rgba(255,255,255,0.6)",
-    marginTop: 2,
+    color: "rgba(255,255,255,0.5)",
+    marginTop: 3,
   },
 });
