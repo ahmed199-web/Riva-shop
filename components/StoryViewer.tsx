@@ -8,6 +8,7 @@ import {
   Modal,
   Platform,
   StatusBar,
+  Linking,
 } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
@@ -271,6 +272,15 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
         )}
 
         <View style={storyStyles.bottomBar}>
+          <Pressable
+            onPress={() => {
+              Linking.openURL("https://wa.me/9647783371599");
+            }}
+            style={storyStyles.whatsappBtn}
+          >
+            <Ionicons name="logo-whatsapp" size={24} color="#fff" />
+            <Text style={storyStyles.whatsappBtnText}>{t("bookViaWhatsApp", language)}</Text>
+          </Pressable>
           <Pressable onPress={handleAddStory} style={storyStyles.addBtn}>
             <Ionicons name="add-circle" size={28} color="#fff" />
             <Text style={storyStyles.addBtnText}>{t("addStory", language)}</Text>
@@ -402,6 +412,26 @@ const storyStyles = StyleSheet.create({
     right: 0,
     alignItems: "center",
     zIndex: 10,
+    gap: 12,
+  },
+  whatsappBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#25D366",
+    paddingHorizontal: 24,
+    paddingVertical: 13,
+    borderRadius: 30,
+    shadowColor: "#25D366",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  whatsappBtnText: {
+    fontSize: 15,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#fff",
   },
   addBtn: {
     flexDirection: "row",

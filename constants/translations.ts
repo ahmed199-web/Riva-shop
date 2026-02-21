@@ -64,6 +64,7 @@ const translations = {
   tapToAddStory: { ar: "اضغط + لإضافة ستوري", en: "Tap + to add a story" },
   storyAdded: { ar: "تمت إضافة الستوري", en: "Story added" },
   deleteStory: { ar: "حذف الستوري", en: "Delete story" },
+  bookViaWhatsApp: { ar: "احجز عبر واتساب", en: "Book via WhatsApp" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {
