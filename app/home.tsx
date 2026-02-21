@@ -139,24 +139,22 @@ function StoryRing({ hasStories, onPress, onAddStory, isDark }: { hasStories: bo
 
   return (
     <View style={styles.storyRingWrapper}>
-      <Pressable onPress={onPress}>
-        <View style={styles.storyRingContainer}>
-          <Animated.View style={[styles.storyRingOuter, animatedStyle]}>
-            {hasStories ? (
-              <LinearGradient
-                colors={["#F58529", "#DD2A7B", "#8134AF", "#515BD4", "#DD2A7B", "#F58529"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.storyRingGradient}
-              />
-            ) : (
-              <View style={[styles.storyRingGradient, { backgroundColor: "rgba(150,150,150,0.4)" }]} />
-            )}
-          </Animated.View>
-          <View style={[styles.storyRingGap, { borderColor: ringGapColor }]}>
-            <View style={styles.logoFloating}>
-              <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
-            </View>
+      <Pressable onPress={onPress} testID="story-ring-pressable" style={styles.storyRingContainer}>
+        <Animated.View style={[styles.storyRingOuter, animatedStyle]} pointerEvents="none">
+          {hasStories ? (
+            <LinearGradient
+              colors={["#F58529", "#DD2A7B", "#8134AF", "#515BD4", "#DD2A7B", "#F58529"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.storyRingGradient}
+            />
+          ) : (
+            <View style={[styles.storyRingGradient, { backgroundColor: "rgba(150,150,150,0.4)" }]} />
+          )}
+        </Animated.View>
+        <View style={[styles.storyRingGap, { borderColor: ringGapColor }]} pointerEvents="none">
+          <View style={styles.logoFloating}>
+            <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
           </View>
         </View>
       </Pressable>
