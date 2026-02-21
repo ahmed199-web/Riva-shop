@@ -35,14 +35,13 @@ const { width } = Dimensions.get("window");
 interface MenuButtonProps {
   icon: React.ReactNode;
   label: string;
-  subtitle: string;
   onPress: () => void;
   index: number;
   bgImage: ImageSourcePropType;
   isRTL: boolean;
 }
 
-function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: MenuButtonProps) {
+function MenuButton({ icon, label, onPress, index, bgImage, isRTL }: MenuButtonProps) {
   const handlePress = () => {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -62,12 +61,11 @@ function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: M
         <Image source={bgImage} style={styles.menuBgImage} contentFit="cover" />
         <View style={styles.menuOverlay} />
         <View style={[styles.menuContent, isRTL && styles.menuContentRTL]}>
-          <View style={styles.menuIconContainer}>{icon}</View>
+          <View style={[styles.menuIconContainer, isRTL ? { marginLeft: 14, marginRight: 0 } : {}]}>{icon}</View>
           <View style={[styles.menuTextContainer, isRTL && { alignItems: "flex-end" }]}>
             <Text style={[styles.menuLabel, isRTL && { textAlign: "right" }]}>{label}</Text>
-            <Text style={[styles.menuSubtitle, isRTL && { textAlign: "right" }]}>{subtitle}</Text>
           </View>
-          <Feather name={isRTL ? "chevron-left" : "chevron-right"} size={20} color="#C47BE4" />
+          <Feather name={isRTL ? "chevron-left" : "chevron-right"} size={22} color="#E8B4F8" />
         </View>
       </Pressable>
     </Animated.View>
@@ -84,30 +82,26 @@ export default function HomeScreen() {
 
   const menuItems = [
     {
-      icon: <MaterialCommunityIcons name="truck-delivery-outline" size={26} color="#C47BE4" />,
+      icon: <MaterialCommunityIcons name="truck-delivery-outline" size={26} color="#E8B4F8" />,
       label: t("trackCustomerOrders", language),
-      subtitle: t("trackSubtitle", language),
       route: "/track-orders" as const,
       bg: menuBgTrack,
     },
     {
-      icon: <Ionicons name="receipt-outline" size={26} color="#C47BE4" />,
+      icon: <Ionicons name="receipt-outline" size={26} color="#E8B4F8" />,
       label: t("latestOrders", language),
-      subtitle: t("latestSubtitle", language),
       route: "/latest-orders" as const,
       bg: menuBgLatest,
     },
     {
-      icon: <MaterialCommunityIcons name="shopping-outline" size={26} color="#C47BE4" />,
+      icon: <MaterialCommunityIcons name="shopping-outline" size={26} color="#E8B4F8" />,
       label: t("directSales", language),
-      subtitle: t("directSubtitle", language),
       route: "/direct-sales" as const,
       bg: menuBgDirect,
     },
     {
-      icon: <Ionicons name="chatbubbles-outline" size={26} color="#C47BE4" />,
+      icon: <Ionicons name="chatbubbles-outline" size={26} color="#E8B4F8" />,
       label: t("contactUs", language),
-      subtitle: t("contactSubtitle", language),
       route: "/contact" as const,
       bg: menuBgContact,
     },
@@ -128,19 +122,22 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.logoRow}>
-          <Pressable onPress={toggleLanguage} style={styles.toggleBtn}>
-            <Ionicons name="language" size={16} color="#C47BE4" />
-            <Text style={styles.toggleText}>{language === "ar" ? "EN" : "عربي"}</Text>
-          </Pressable>
+          <View style={styles.toggleColumn}>
+            <Pressable onPress={toggleLanguage} style={styles.toggleBtn}>
+              <Ionicons name="language" size={14} color="#E8B4F8" />
+              <Text style={styles.toggleText}>{language === "ar" ? "EN" : "عربي"}</Text>
+            </Pressable>
+            <Pressable onPress={toggleDarkMode} style={styles.toggleBtn}>
+              <Ionicons name={isDark ? "sunny" : "moon"} size={14} color="#E8B4F8" />
+              <Text style={styles.toggleText}>{isDark ? (language === "ar" ? "فاتح" : "Light") : (language === "ar" ? "داكن" : "Dark")}</Text>
+            </Pressable>
+          </View>
 
           <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.logoFloating}>
             <Image source={rivaLogo} style={styles.logoImage} contentFit="cover" />
           </Animated.View>
 
-          <Pressable onPress={toggleDarkMode} style={styles.toggleBtn}>
-            <Ionicons name={isDark ? "sunny" : "moon"} size={16} color="#C47BE4" />
-            <Text style={styles.toggleText}>{isDark ? (language === "ar" ? "فاتح" : "Light") : (language === "ar" ? "داكن" : "Dark")}</Text>
-          </Pressable>
+          <View style={{ width: 70 }} />
         </View>
 
         <Animated.Text entering={FadeInUp.delay(300).springify()} style={[styles.brandTagline, { color: colors.primary }]}>
@@ -154,7 +151,6 @@ export default function HomeScreen() {
             key={item.route}
             icon={item.icon}
             label={item.label}
-            subtitle={item.subtitle}
             onPress={() => router.push(item.route)}
             index={index}
             bgImage={item.bg}
@@ -202,24 +198,30 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 16,
+    gap: 14,
     marginTop: -55,
+    paddingHorizontal: 20,
+  },
+  toggleColumn: {
+    gap: 6,
+    width: 70,
+    alignItems: "flex-start",
   },
   toggleBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(196,123,228,0.12)",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
+    backgroundColor: "rgba(232,180,248,0.12)",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(196,123,228,0.25)",
+    borderColor: "rgba(232,180,248,0.25)",
   },
   toggleText: {
-    fontSize: 11,
+    fontSize: 10,
     fontFamily: "Poppins_600SemiBold",
-    color: "#C47BE4",
+    color: "#E8B4F8",
   },
   logoFloating: {
     width: 100,
@@ -292,14 +294,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   menuLabel: {
-    fontSize: 16,
-    fontFamily: "Poppins_600SemiBold",
-    color: "#C47BE4",
-  },
-  menuSubtitle: {
-    fontSize: 12,
-    fontFamily: "Poppins_400Regular",
-    color: "rgba(255,255,255,0.6)",
-    marginTop: 2,
+    fontSize: 17,
+    fontFamily: "Poppins_700Bold",
+    color: "#E8B4F8",
+    letterSpacing: 0.3,
   },
 });
