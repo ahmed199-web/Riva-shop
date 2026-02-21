@@ -23,29 +23,47 @@ import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
 
 const STORAGE_KEY = "riva_tracked_orders";
+const TOTAL_STEPS = 17;
 
 export interface TrackedOrder {
   id: string;
   trackingNumber: string;
   statusStep: number;
+  stepDates: string[];
   createdAt: string;
 }
 
 const STEP_ICONS = [
   "checkmark-circle",
-  "list-outline",
+  "cube-outline",
   "construct-outline",
+  "gift-outline",
   "document-text-outline",
   "car-outline",
   "airplane-outline",
-  "airplane-outline",
-  "flag-outline",
+  "paper-plane-outline",
+  "download-outline",
+  "send-outline",
+  "navigate-outline",
+  "location-outline",
+  "time-outline",
+  "checkmark-done-outline",
+  "bus-outline",
   "layers-outline",
   "bicycle-outline",
 ];
 
 function getAutoPercent(step: number): number {
-  return Math.min(100, (step + 1) * 10);
+  return Math.min(100, Math.round(((step + 1) / TOTAL_STEPS) * 100));
+}
+
+function generateStepDates(statusStep: number): string[] {
+  const dates: string[] = [];
+  const now = new Date();
+  for (let i = 0; i <= statusStep; i++) {
+    dates.push(now.toISOString());
+  }
+  return dates;
 }
 
 export default function ManageOrdersScreen() {
@@ -57,18 +75,11 @@ export default function ManageOrdersScreen() {
   const colors = getColors(isDark);
   const isRTL = language === "ar";
 
-  const STATUS_STEPS = [
-    { key: 0, label: t("step1", language), icon: STEP_ICONS[0] },
-    { key: 1, label: t("step2", language), icon: STEP_ICONS[1] },
-    { key: 2, label: t("step3", language), icon: STEP_ICONS[2] },
-    { key: 3, label: t("step4", language), icon: STEP_ICONS[3] },
-    { key: 4, label: t("step5", language), icon: STEP_ICONS[4] },
-    { key: 5, label: t("step6", language), icon: STEP_ICONS[5] },
-    { key: 6, label: t("step7", language), icon: STEP_ICONS[6] },
-    { key: 7, label: t("step8", language), icon: STEP_ICONS[7] },
-    { key: 8, label: t("step9", language), icon: STEP_ICONS[8] },
-    { key: 9, label: t("step10", language), icon: STEP_ICONS[9] },
-  ];
+  const STATUS_STEPS = Array.from({ length: TOTAL_STEPS }, (_, i) => ({
+    key: i,
+    label: t((`step${i + 1}`) as any, language),
+    icon: STEP_ICONS[i],
+  }));
 
   const [orders, setOrders] = useState<TrackedOrder[]>([]);
   const [trackingNumber, setTrackingNumber] = useState("");
@@ -80,7 +91,11 @@ export default function ManageOrdersScreen() {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
-        setOrders(JSON.parse(stored));
+        const parsed = JSON.parse(stored).map((o: any) => ({
+          ...o,
+          stepDates: o.stepDates || [],
+        }));
+        setOrders(parsed);
       }
     } catch (e) {
       console.error("Failed to load orders", e);
@@ -106,11 +121,23 @@ export default function ManageOrdersScreen() {
     }
 
     if (editingId) {
-      const updated = orders.map((o) =>
-        o.id === editingId
-          ? { ...o, trackingNumber: trackingNumber.trim(), statusStep: selectedStep }
-          : o
-      );
+      const updated = orders.map((o) => {
+        if (o.id !== editingId) return o;
+        const existingDates = o.stepDates || [];
+        const newDates = [...existingDates];
+        const now = new Date().toISOString();
+        for (let i = 0; i <= selectedStep; i++) {
+          if (!newDates[i]) {
+            newDates[i] = now;
+          }
+        }
+        return {
+          ...o,
+          trackingNumber: trackingNumber.trim(),
+          statusStep: selectedStep,
+          stepDates: newDates,
+        };
+      });
       await saveOrders(updated);
     } else {
       const duplicate = orders.find(
@@ -124,6 +151,7 @@ export default function ManageOrdersScreen() {
         id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
         trackingNumber: trackingNumber.trim(),
         statusStep: selectedStep,
+        stepDates: generateStepDates(selectedStep),
         createdAt: new Date().toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
@@ -192,7 +220,7 @@ export default function ManageOrdersScreen() {
                 styles.statusBadge,
                 {
                   backgroundColor:
-                    safeStep >= 9
+                    safeStep >= TOTAL_STEPS - 1
                       ? colors.success + "20"
                       : colors.primary + "15",
                 },
@@ -201,13 +229,13 @@ export default function ManageOrdersScreen() {
               <Ionicons
                 name={STATUS_STEPS[safeStep].icon as any}
                 size={14}
-                color={safeStep >= 9 ? colors.success : colors.primary}
+                color={safeStep >= TOTAL_STEPS - 1 ? colors.success : colors.primary}
               />
               <Text
                 style={[
                   styles.statusText,
                   {
-                    color: safeStep >= 9 ? colors.success : colors.primary,
+                    color: safeStep >= TOTAL_STEPS - 1 ? colors.success : colors.primary,
                   },
                 ]}
                 numberOfLines={2}
@@ -292,7 +320,7 @@ export default function ManageOrdersScreen() {
                       onPress={() => setSelectedStep(step.key)}
                       style={[
                         styles.stepOption,
-                        { borderColor: colors.border, backgroundColor: colors.background },
+                        { borderColor: colors.border, backgroundColor: colors.background, flexDirection: isRTL ? "row-reverse" : "row" },
                         selectedStep === step.key && { backgroundColor: colors.primary, borderColor: colors.primary },
                       ]}
                     >
@@ -451,7 +479,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   stepOptionText: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: "Poppins_500Medium",
   },
   stepPercent: {

@@ -14,18 +14,20 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getColors } from "@/constants/colors";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t, Language } from "@/constants/translations";
 
 const STORAGE_KEY = "riva_tracked_orders";
+const TOTAL_STEPS = 17;
 
 interface TrackedOrder {
   id: string;
   trackingNumber: string;
   statusStep: number;
+  stepDates: string[];
   createdAt: string;
 }
 
@@ -34,36 +36,54 @@ interface TrackingStep {
   icon: string;
   completed: boolean;
   active: boolean;
+  date: string;
 }
 
 const STEP_ICONS = [
   "checkmark-circle",
-  "list-outline",
+  "cube-outline",
   "construct-outline",
+  "gift-outline",
   "document-text-outline",
   "car-outline",
   "airplane-outline",
-  "airplane-outline",
-  "flag-outline",
+  "paper-plane-outline",
+  "download-outline",
+  "send-outline",
+  "navigate-outline",
+  "location-outline",
+  "time-outline",
+  "checkmark-done-outline",
+  "bus-outline",
   "layers-outline",
   "bicycle-outline",
 ];
 
-const getStepData = (lang: Language) => [
-  { title: t("step1", lang), icon: STEP_ICONS[0] },
-  { title: t("step2", lang), icon: STEP_ICONS[1] },
-  { title: t("step3", lang), icon: STEP_ICONS[2] },
-  { title: t("step4", lang), icon: STEP_ICONS[3] },
-  { title: t("step5", lang), icon: STEP_ICONS[4] },
-  { title: t("step6", lang), icon: STEP_ICONS[5] },
-  { title: t("step7", lang), icon: STEP_ICONS[6] },
-  { title: t("step8", lang), icon: STEP_ICONS[7] },
-  { title: t("step9", lang), icon: STEP_ICONS[8] },
-  { title: t("step10", lang), icon: STEP_ICONS[9] },
-];
+const STEP_KEYS: (keyof typeof import("@/constants/translations"))[] = [
+  "step1", "step2", "step3", "step4", "step5", "step6", "step7", "step8", "step9",
+  "step10", "step11", "step12", "step13", "step14", "step15", "step16", "step17",
+] as any;
+
+const getStepData = (lang: Language) =>
+  STEP_KEYS.map((key, i) => ({
+    title: t(key as any, lang),
+    icon: STEP_ICONS[i],
+  }));
 
 function getAutoPercent(step: number): number {
-  return Math.min(100, (step + 1) * 10);
+  return Math.min(100, Math.round(((step + 1) / TOTAL_STEPS) * 100));
+}
+
+function formatStepDate(dateStr: string, lang: string): string {
+  if (!dateStr) return "";
+  try {
+    const d = new Date(dateStr);
+    const month = d.getMonth() + 1;
+    const day = d.getDate();
+    return `${month}/${day}`;
+  } catch {
+    return "";
+  }
 }
 
 export default function TrackOrdersScreen() {
@@ -99,10 +119,12 @@ export default function TrackOrdersScreen() {
         setFoundOrder(order);
         setNotFound(false);
         setIsTracking(true);
+        const stepDates = order.stepDates || [];
         const steps: TrackingStep[] = STEP_DATA.map((step, index) => ({
           ...step,
           completed: index <= order.statusStep,
           active: index === order.statusStep,
+          date: stepDates[index] || "",
         }));
         setTrackingSteps(steps);
       } else {
@@ -219,7 +241,11 @@ export default function TrackOrdersScreen() {
                     <View
                       style={[
                         styles.routeLineFill,
-                        { width: `${deliveryPercent}%`, backgroundColor: colors.primary },
+                        {
+                          width: `${deliveryPercent}%`,
+                          backgroundColor: colors.primary,
+                          alignSelf: isRTL ? "flex-end" : "flex-start",
+                        },
                       ]}
                     />
                   </View>
@@ -233,7 +259,7 @@ export default function TrackOrdersScreen() {
 
               <View style={styles.stepsContainer}>
                 {trackingSteps.map((step, index) => (
-                  <View key={index} style={styles.stepRow}>
+                  <View key={index} style={[styles.stepRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
                     <View style={styles.stepIndicator}>
                       <View
                         style={[
@@ -261,6 +287,11 @@ export default function TrackOrdersScreen() {
                       )}
                     </View>
                     <View style={[styles.stepContent, { alignItems: isRTL ? "flex-end" : "flex-start" }]}>
+                      {step.date ? (
+                        <Text style={[styles.stepDate, { color: colors.primary }]}>
+                          {formatStepDate(step.date, language)}
+                        </Text>
+                      ) : null}
                       <Text
                         style={[
                           styles.stepTitle,
@@ -277,6 +308,7 @@ export default function TrackOrdersScreen() {
                       name={step.icon as any}
                       size={20}
                       color={step.completed ? colors.primary : colors.textSecondary}
+                      style={{ marginTop: step.date ? 18 : 0 }}
                     />
                   </View>
                 ))}
@@ -475,12 +507,12 @@ const styles = StyleSheet.create({
   stepRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    minHeight: 50,
+    minHeight: 48,
   },
   stepIndicator: {
     alignItems: "center",
     width: 28,
-    marginRight: 12,
+    marginHorizontal: 8,
   },
   stepCircle: {
     width: 24,
@@ -497,18 +529,23 @@ const styles = StyleSheet.create({
   stepLine: {
     width: 2,
     flex: 1,
-    minHeight: 22,
+    minHeight: 20,
     marginTop: 4,
     borderRadius: 1,
   },
   stepContent: {
     flex: 1,
-    paddingBottom: 12,
+    paddingBottom: 10,
+  },
+  stepDate: {
+    fontSize: 11,
+    fontFamily: "Poppins_700Bold",
+    marginBottom: 2,
   },
   stepTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Poppins_500Medium",
-    lineHeight: 20,
+    lineHeight: 18,
   },
   emptyState: {
     alignItems: "center",
