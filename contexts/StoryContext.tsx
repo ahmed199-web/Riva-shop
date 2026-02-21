@@ -16,12 +16,14 @@ export interface Story {
   uri: string;
   timestamp: number;
   category: StoryCategory;
+  views: number;
 }
 
 interface StoryContextType {
   stories: Story[];
   addStory: (uri: string, category: StoryCategory) => Promise<void>;
   deleteStory: (id: string) => Promise<void>;
+  incrementViews: (id: string) => Promise<void>;
   clearExpiredStories: () => Promise<void>;
   hasStories: boolean;
 }
@@ -33,6 +35,7 @@ const StoryContext = createContext<StoryContextType>({
   stories: [],
   addStory: async () => {},
   deleteStory: async () => {},
+  incrementViews: async () => {},
   clearExpiredStories: async () => {},
   hasStories: false,
 });
@@ -48,7 +51,10 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await AsyncStorage.getItem(STORIES_KEY);
       if (data) {
-        const parsed: Story[] = JSON.parse(data);
+        const parsed: Story[] = JSON.parse(data).map((s: any) => ({
+          ...s,
+          views: s.views ?? 0,
+        }));
         const now = Date.now();
         const valid = parsed.filter((s) => now - s.timestamp < STORY_EXPIRY_MS);
         setStories(valid);
@@ -65,6 +71,7 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
       uri,
       timestamp: Date.now(),
       category,
+      views: 0,
     };
     setStories((prev) => {
       const updated = [...prev, newStory];
@@ -76,6 +83,16 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
   const deleteStory = useCallback(async (id: string) => {
     setStories((prev) => {
       const updated = prev.filter((s) => s.id !== id);
+      AsyncStorage.setItem(STORIES_KEY, JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
+  const incrementViews = useCallback(async (id: string) => {
+    setStories((prev) => {
+      const updated = prev.map((s) =>
+        s.id === id ? { ...s, views: (s.views ?? 0) + 1 } : s
+      );
       AsyncStorage.setItem(STORIES_KEY, JSON.stringify(updated));
       return updated;
     });
@@ -96,6 +113,7 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
         stories,
         addStory,
         deleteStory,
+        incrementViews,
         clearExpiredStories,
         hasStories: stories.length > 0,
       }}

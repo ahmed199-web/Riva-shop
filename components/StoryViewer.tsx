@@ -25,6 +25,7 @@ import Animated, {
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { useStories, Story, StoryCategory } from "@/contexts/StoryContext";
+const viewedStoryIds = new Set<string>();
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
 
@@ -212,7 +213,7 @@ const catStyles = StyleSheet.create({
 });
 
 export default function StoryViewer({ visible, onClose, initialIndex = 0 }: StoryViewerProps) {
-  const { stories, addStory, deleteStory } = useStories();
+  const { stories, addStory, deleteStory, incrementViews } = useStories();
   const { language } = useAppSettings();
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === "web" ? 67 : insets.top;
@@ -225,8 +226,19 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
       setActiveIndex(initialIndex);
       setShowMenu(false);
       setShowCategoryPicker(false);
+      viewedStoryIds.clear();
     }
   }, [visible, initialIndex]);
+
+  useEffect(() => {
+    if (visible && stories[activeIndex]) {
+      const storyId = stories[activeIndex].id;
+      if (!viewedStoryIds.has(storyId)) {
+        viewedStoryIds.add(storyId);
+        incrementViews(storyId);
+      }
+    }
+  }, [visible, activeIndex, stories]);
 
   const goNext = useCallback(() => {
     if (activeIndex < stories.length - 1) {
@@ -385,14 +397,6 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
           </View>
         </View>
 
-        {currentStory && (
-          <View style={storyStyles.categoryBadge}>
-            <Text style={storyStyles.categoryBadgeText}>
-              {getCategoryLabel(currentStory.category, language)}
-            </Text>
-          </View>
-        )}
-
         {showMenu && (
           <Animated.View
             entering={FadeIn.duration(150)}
@@ -407,6 +411,21 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
         )}
 
         <View style={storyStyles.bottomBar}>
+          {currentStory && (
+            <View style={storyStyles.storyInfoRow}>
+              <View style={storyStyles.categoryBadge}>
+                <Text style={storyStyles.categoryBadgeText}>
+                  {getCategoryLabel(currentStory.category, language)}
+                </Text>
+              </View>
+              <View style={storyStyles.viewsBadge}>
+                <Ionicons name="eye-outline" size={16} color="rgba(255,255,255,0.8)" />
+                <Text style={storyStyles.viewsText}>
+                  {currentStory.views ?? 0} {t("storyViews", language)}
+                </Text>
+              </View>
+            </View>
+          )}
           <Pressable
             onPress={() => {
               Linking.openURL("https://wa.me/9647783371599");
@@ -521,14 +540,17 @@ const storyStyles = StyleSheet.create({
   headerBtn: {
     padding: 4,
   },
+  storyInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    marginBottom: 4,
+  },
   categoryBadge: {
-    position: "absolute",
-    top: 120,
-    alignSelf: "center",
-    zIndex: 10,
     backgroundColor: "rgba(0,0,0,0.55)",
-    paddingHorizontal: 16,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: "rgba(212,160,232,0.3)",
@@ -537,6 +559,20 @@ const storyStyles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Poppins_600SemiBold",
     color: "#E4C1F0",
+  },
+  viewsBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  viewsText: {
+    fontSize: 13,
+    fontFamily: "Poppins_500Medium",
+    color: "rgba(255,255,255,0.8)",
   },
   menu: {
     position: "absolute",

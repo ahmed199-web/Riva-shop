@@ -73,6 +73,7 @@ const translations = {
   catShoes: { ar: "أحذية", en: "Shoes" },
   catMakeup: { ar: "مكياج", en: "Makeup" },
   catPublicPost: { ar: "منشور عام", en: "Public Post" },
+  storyViews: { ar: "مشاهدة", en: "views" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {
