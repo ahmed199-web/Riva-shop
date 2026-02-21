@@ -2,15 +2,24 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 
+export type StoryCategory =
+  | "womens_clothing"
+  | "accessories"
+  | "hijabs_hats"
+  | "lingerie"
+  | "shoes"
+  | "public_post";
+
 export interface Story {
   id: string;
   uri: string;
   timestamp: number;
+  category: StoryCategory;
 }
 
 interface StoryContextType {
   stories: Story[];
-  addStory: (uri: string) => Promise<void>;
+  addStory: (uri: string, category: StoryCategory) => Promise<void>;
   deleteStory: (id: string) => Promise<void>;
   clearExpiredStories: () => Promise<void>;
   hasStories: boolean;
@@ -49,11 +58,12 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   };
 
-  const addStory = useCallback(async (uri: string) => {
+  const addStory = useCallback(async (uri: string, category: StoryCategory) => {
     const newStory: Story = {
       id: Crypto.randomUUID(),
       uri,
       timestamp: Date.now(),
+      category,
     };
     setStories((prev) => {
       const updated = [...prev, newStory];

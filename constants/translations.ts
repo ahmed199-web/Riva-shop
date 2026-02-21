@@ -65,6 +65,13 @@ const translations = {
   storyAdded: { ar: "تمت إضافة الستوري", en: "Story added" },
   deleteStory: { ar: "حذف الستوري", en: "Delete story" },
   bookViaWhatsApp: { ar: "احجز عبر واتساب", en: "Book via WhatsApp" },
+  selectCategory: { ar: "اختر نوع المنتج", en: "Select Product Type" },
+  catWomensClothing: { ar: "ملابس نسائية", en: "Women's Clothing" },
+  catAccessories: { ar: "إكسسوارات", en: "Accessories" },
+  catHijabsHats: { ar: "حجابات وقبعات", en: "Hijabs & Hats" },
+  catLingerie: { ar: "ملابس داخلية", en: "Lingerie" },
+  catShoes: { ar: "أحذية", en: "Shoes" },
+  catPublicPost: { ar: "منشور عام", en: "Public Post" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {
