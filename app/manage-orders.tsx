@@ -27,10 +27,25 @@ const STORAGE_KEY = "riva_tracked_orders";
 export interface TrackedOrder {
   id: string;
   trackingNumber: string;
-  customerName: string;
   statusStep: number;
-  deliveryPercent: number;
   createdAt: string;
+}
+
+const STEP_ICONS = [
+  "checkmark-circle",
+  "list-outline",
+  "construct-outline",
+  "document-text-outline",
+  "car-outline",
+  "airplane-outline",
+  "airplane-outline",
+  "flag-outline",
+  "layers-outline",
+  "bicycle-outline",
+];
+
+function getAutoPercent(step: number): number {
+  return Math.min(100, (step + 1) * 10);
 }
 
 export default function ManageOrdersScreen() {
@@ -40,20 +55,24 @@ export default function ManageOrdersScreen() {
 
   const { language, isDark } = useAppSettings();
   const colors = getColors(isDark);
+  const isRTL = language === "ar";
 
   const STATUS_STEPS = [
-    { key: 0, label: t("orderPlaced", language), icon: "checkmark-circle" },
-    { key: 1, label: t("shippedFromChina", language), icon: "cube-outline" },
-    { key: 2, label: t("inTransit", language), icon: "airplane-outline" },
-    { key: 3, label: t("arrivedInIraq", language), icon: "flag-outline" },
-    { key: 4, label: t("outForDelivery", language), icon: "bicycle-outline" },
+    { key: 0, label: t("step1", language), icon: STEP_ICONS[0] },
+    { key: 1, label: t("step2", language), icon: STEP_ICONS[1] },
+    { key: 2, label: t("step3", language), icon: STEP_ICONS[2] },
+    { key: 3, label: t("step4", language), icon: STEP_ICONS[3] },
+    { key: 4, label: t("step5", language), icon: STEP_ICONS[4] },
+    { key: 5, label: t("step6", language), icon: STEP_ICONS[5] },
+    { key: 6, label: t("step7", language), icon: STEP_ICONS[6] },
+    { key: 7, label: t("step8", language), icon: STEP_ICONS[7] },
+    { key: 8, label: t("step9", language), icon: STEP_ICONS[8] },
+    { key: 9, label: t("step10", language), icon: STEP_ICONS[9] },
   ];
 
   const [orders, setOrders] = useState<TrackedOrder[]>([]);
   const [trackingNumber, setTrackingNumber] = useState("");
-  const [customerName, setCustomerName] = useState("");
   const [selectedStep, setSelectedStep] = useState(0);
-  const [deliveryPercent, setDeliveryPercent] = useState("0");
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -86,12 +105,10 @@ export default function ManageOrdersScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     }
 
-    const percent = Math.min(100, Math.max(0, parseInt(deliveryPercent) || 0));
-
     if (editingId) {
       const updated = orders.map((o) =>
         o.id === editingId
-          ? { ...o, trackingNumber: trackingNumber.trim(), customerName: customerName.trim(), statusStep: selectedStep, deliveryPercent: percent }
+          ? { ...o, trackingNumber: trackingNumber.trim(), statusStep: selectedStep }
           : o
       );
       await saveOrders(updated);
@@ -106,9 +123,7 @@ export default function ManageOrdersScreen() {
       const newOrder: TrackedOrder = {
         id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
         trackingNumber: trackingNumber.trim(),
-        customerName: customerName.trim(),
         statusStep: selectedStep,
-        deliveryPercent: percent,
         createdAt: new Date().toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
@@ -123,18 +138,14 @@ export default function ManageOrdersScreen() {
 
   const resetForm = () => {
     setTrackingNumber("");
-    setCustomerName("");
     setSelectedStep(0);
-    setDeliveryPercent("0");
     setIsAdding(false);
     setEditingId(null);
   };
 
   const handleEdit = (order: TrackedOrder) => {
     setTrackingNumber(order.trackingNumber);
-    setCustomerName(order.customerName);
     setSelectedStep(order.statusStep);
-    setDeliveryPercent((order.deliveryPercent ?? 0).toString());
     setEditingId(order.id);
     setIsAdding(true);
   };
@@ -156,64 +167,65 @@ export default function ManageOrdersScreen() {
     ]);
   };
 
-  const renderOrder = ({ item, index }: { item: TrackedOrder; index: number }) => (
-    <Animated.View entering={FadeInDown.delay(50 + index * 30).springify()}>
-      <View style={[styles.orderCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
-        <View style={styles.orderHeader}>
-          <View style={styles.orderInfo}>
-            <Text style={[styles.orderTrackingNumber, { color: colors.text }]}>{item.trackingNumber}</Text>
-            {item.customerName ? (
-              <Text style={[styles.orderCustomer, { color: colors.textSecondary }]}>{item.customerName}</Text>
-            ) : null}
-            <Text style={[styles.orderDate, { color: colors.textSecondary }]}>{item.createdAt}</Text>
+  const renderOrder = ({ item, index }: { item: TrackedOrder; index: number }) => {
+    const safeStep = Math.min(item.statusStep, STATUS_STEPS.length - 1);
+    return (
+      <Animated.View entering={FadeInDown.delay(50 + index * 30).springify()}>
+        <View style={[styles.orderCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
+          <View style={styles.orderHeader}>
+            <View style={styles.orderInfo}>
+              <Text style={[styles.orderTrackingNumber, { color: colors.text }]}>{item.trackingNumber}</Text>
+              <Text style={[styles.orderDate, { color: colors.textSecondary }]}>{item.createdAt}</Text>
+            </View>
+            <View style={styles.orderActions}>
+              <Pressable onPress={() => handleEdit(item)} style={[styles.actionButton, { backgroundColor: colors.background }]}>
+                <Feather name="edit-2" size={16} color={colors.primary} />
+              </Pressable>
+              <Pressable onPress={() => handleDelete(item.id)} style={[styles.actionButton, { backgroundColor: colors.background }]}>
+                <Feather name="trash-2" size={16} color={colors.error} />
+              </Pressable>
+            </View>
           </View>
-          <View style={styles.orderActions}>
-            <Pressable onPress={() => handleEdit(item)} style={[styles.actionButton, { backgroundColor: colors.background }]}>
-              <Feather name="edit-2" size={16} color={colors.primary} />
-            </Pressable>
-            <Pressable onPress={() => handleDelete(item.id)} style={[styles.actionButton, { backgroundColor: colors.background }]}>
-              <Feather name="trash-2" size={16} color={colors.error} />
-            </Pressable>
-          </View>
-        </View>
-        <View style={styles.statusRow}>
-          <View
-            style={[
-              styles.statusBadge,
-              {
-                backgroundColor:
-                  item.statusStep >= 4
-                    ? colors.success + "20"
-                    : colors.primary + "15",
-              },
-            ]}
-          >
-            <Ionicons
-              name={STATUS_STEPS[item.statusStep].icon as any}
-              size={14}
-              color={item.statusStep >= 4 ? colors.success : colors.primary}
-            />
-            <Text
+          <View style={styles.statusRow}>
+            <View
               style={[
-                styles.statusText,
+                styles.statusBadge,
                 {
-                  color: item.statusStep >= 4 ? colors.success : colors.primary,
+                  backgroundColor:
+                    safeStep >= 9
+                      ? colors.success + "20"
+                      : colors.primary + "15",
                 },
               ]}
             >
-              {STATUS_STEPS[item.statusStep].label}
-            </Text>
-          </View>
-          <View style={[styles.statusBadge, { backgroundColor: colors.accent }]}>
-            <MaterialCommunityIcons name="truck-delivery-outline" size={14} color={colors.primary} />
-            <Text style={[styles.statusText, { color: colors.primary }]}>
-              {item.deliveryPercent ?? 0}%
-            </Text>
+              <Ionicons
+                name={STATUS_STEPS[safeStep].icon as any}
+                size={14}
+                color={safeStep >= 9 ? colors.success : colors.primary}
+              />
+              <Text
+                style={[
+                  styles.statusText,
+                  {
+                    color: safeStep >= 9 ? colors.success : colors.primary,
+                  },
+                ]}
+                numberOfLines={2}
+              >
+                {STATUS_STEPS[safeStep].label}
+              </Text>
+            </View>
+            <View style={[styles.statusBadge, { backgroundColor: colors.accent }]}>
+              <MaterialCommunityIcons name="truck-delivery-outline" size={14} color={colors.primary} />
+              <Text style={[styles.statusText, { color: colors.primary }]}>
+                {getAutoPercent(safeStep)}%
+              </Text>
+            </View>
           </View>
         </View>
-      </View>
-    </Animated.View>
-  );
+      </Animated.View>
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -223,9 +235,9 @@ export default function ManageOrdersScreen() {
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
-        <View style={[styles.headerRow, { paddingTop: topInset + 8 }]}>
+        <View style={[styles.headerRow, { paddingTop: topInset + 8, flexDirection: isRTL ? "row-reverse" : "row" }]}>
           <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color={colors.textLight} />
+            <Ionicons name={isRTL ? "arrow-forward" : "arrow-back"} size={24} color={colors.textLight} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("manageOrders", language)}</Text>
           <Pressable
@@ -255,15 +267,15 @@ export default function ManageOrdersScreen() {
               keyboardShouldPersistTaps="handled"
             >
               <View style={[styles.formCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
-                <Text style={[styles.formTitle, { color: colors.text }]}>
-                  {editingId ? t("addOrder", language) : t("addOrder", language)}
+                <Text style={[styles.formTitle, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}>
+                  {t("addOrder", language)}
                 </Text>
 
-                <Text style={[styles.fieldLabel, { color: colors.text }]}>{t("trackingNumber", language)} *</Text>
+                <Text style={[styles.fieldLabel, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}>{t("trackingNumber", language)} *</Text>
                 <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
                   <Feather name="hash" size={16} color={colors.textSecondary} />
                   <TextInput
-                    style={[styles.input, { color: colors.text }]}
+                    style={[styles.input, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}
                     placeholder="e.g. RV-2024-001234"
                     placeholderTextColor={colors.textSecondary}
                     value={trackingNumber}
@@ -272,39 +284,7 @@ export default function ManageOrdersScreen() {
                   />
                 </View>
 
-                <Text style={[styles.fieldLabel, { color: colors.text }]}>{t("customerName", language)}</Text>
-                <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                  <Feather name="user" size={16} color={colors.textSecondary} />
-                  <TextInput
-                    style={[styles.input, { color: colors.text }]}
-                    placeholder="Optional"
-                    placeholderTextColor={colors.textSecondary}
-                    value={customerName}
-                    onChangeText={setCustomerName}
-                  />
-                </View>
-
-                <Text style={[styles.fieldLabel, { color: colors.text }]}>{t("deliveryPercent", language)}</Text>
-                <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                  <MaterialCommunityIcons name="percent-outline" size={16} color={colors.textSecondary} />
-                  <TextInput
-                    style={[styles.input, { color: colors.text }]}
-                    placeholder="e.g. 50"
-                    placeholderTextColor={colors.textSecondary}
-                    value={deliveryPercent}
-                    onChangeText={(text) => {
-                      const num = text.replace(/[^0-9]/g, "");
-                      if (num === "" || parseInt(num) <= 100) {
-                        setDeliveryPercent(num);
-                      }
-                    }}
-                    keyboardType="numeric"
-                    maxLength={3}
-                  />
-                  <Text style={[styles.percentLabel, { color: colors.primary }]}>%</Text>
-                </View>
-
-                <Text style={[styles.fieldLabel, { color: colors.text }]}>{t("selectStatus", language)}</Text>
+                <Text style={[styles.fieldLabel, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}>{t("selectStatus", language)}</Text>
                 <View style={styles.stepsSelector}>
                   {STATUS_STEPS.map((step) => (
                     <Pressable
@@ -324,11 +304,21 @@ export default function ManageOrdersScreen() {
                       <Text
                         style={[
                           styles.stepOptionText,
-                          { color: colors.text },
+                          { color: colors.text, flex: 1, textAlign: isRTL ? "right" : "left" },
+                          selectedStep === step.key && { color: colors.textLight },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {step.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.stepPercent,
+                          { color: colors.textSecondary },
                           selectedStep === step.key && { color: colors.textLight },
                         ]}
                       >
-                        {step.label}
+                        {getAutoPercent(step.key)}%
                       </Text>
                     </Pressable>
                   ))}
@@ -408,7 +398,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   formScroll: {
-    maxHeight: 420,
+    maxHeight: 480,
   },
   formContainer: {
     padding: 16,
@@ -448,7 +438,7 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_400Regular",
   },
   stepsSelector: {
-    gap: 8,
+    gap: 6,
     marginTop: 4,
   },
   stepOption: {
@@ -461,8 +451,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   stepOptionText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Poppins_500Medium",
+  },
+  stepPercent: {
+    fontSize: 12,
+    fontFamily: "Poppins_700Bold",
+    minWidth: 36,
+    textAlign: "right",
   },
   saveButton: {
     borderRadius: 14,
@@ -499,11 +495,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
   },
-  orderCustomer: {
-    fontSize: 13,
-    fontFamily: "Poppins_400Regular",
-    marginTop: 2,
-  },
   orderDate: {
     fontSize: 11,
     fontFamily: "Poppins_400Regular",
@@ -526,10 +517,6 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: "wrap",
   },
-  percentLabel: {
-    fontSize: 14,
-    fontFamily: "Poppins_500Medium",
-  },
   statusBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -538,10 +525,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
+    maxWidth: "70%",
   },
   statusText: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: "Poppins_500Medium",
+    flexShrink: 1,
   },
   emptyState: {
     alignItems: "center",

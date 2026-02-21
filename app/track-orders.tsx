@@ -25,27 +25,46 @@ const STORAGE_KEY = "riva_tracked_orders";
 interface TrackedOrder {
   id: string;
   trackingNumber: string;
-  customerName: string;
   statusStep: number;
-  deliveryPercent: number;
   createdAt: string;
 }
 
 interface TrackingStep {
   title: string;
-  subtitle: string;
   icon: string;
   completed: boolean;
   active: boolean;
 }
 
-const getStepData = (lang: Language) => [
-  { title: t("orderPlaced", lang), subtitle: t("orderConfirmed", lang), icon: "checkmark-circle" },
-  { title: t("shippedFromChina", lang), subtitle: t("packageDispatched", lang), icon: "cube-outline" },
-  { title: t("inTransit", lang), subtitle: t("onTheWay", lang), icon: "airplane-outline" },
-  { title: t("arrivedInIraq", lang), subtitle: t("clearedCustoms", lang), icon: "flag-outline" },
-  { title: t("outForDelivery", lang), subtitle: t("deliveredSoon", lang), icon: "bicycle-outline" },
+const STEP_ICONS = [
+  "checkmark-circle",
+  "list-outline",
+  "construct-outline",
+  "document-text-outline",
+  "car-outline",
+  "airplane-outline",
+  "airplane-outline",
+  "flag-outline",
+  "layers-outline",
+  "bicycle-outline",
 ];
+
+const getStepData = (lang: Language) => [
+  { title: t("step1", lang), icon: STEP_ICONS[0] },
+  { title: t("step2", lang), icon: STEP_ICONS[1] },
+  { title: t("step3", lang), icon: STEP_ICONS[2] },
+  { title: t("step4", lang), icon: STEP_ICONS[3] },
+  { title: t("step5", lang), icon: STEP_ICONS[4] },
+  { title: t("step6", lang), icon: STEP_ICONS[5] },
+  { title: t("step7", lang), icon: STEP_ICONS[6] },
+  { title: t("step8", lang), icon: STEP_ICONS[7] },
+  { title: t("step9", lang), icon: STEP_ICONS[8] },
+  { title: t("step10", lang), icon: STEP_ICONS[9] },
+];
+
+function getAutoPercent(step: number): number {
+  return Math.min(100, (step + 1) * 10);
+}
 
 export default function TrackOrdersScreen() {
   const insets = useSafeAreaInsets();
@@ -105,6 +124,8 @@ export default function TrackOrdersScreen() {
     setNotFound(false);
   };
 
+  const deliveryPercent = foundOrder ? getAutoPercent(foundOrder.statusStep) : 0;
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
@@ -134,12 +155,12 @@ export default function TrackOrdersScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <Animated.View entering={FadeInDown.delay(100).springify()} style={[styles.searchCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
-            <Text style={[styles.searchLabel, { color: colors.text }]}>{t("enterTracking", language)}</Text>
-            <View style={styles.searchRow}>
+            <Text style={[styles.searchLabel, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}>{t("enterTracking", language)}</Text>
+            <View style={[styles.searchRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
               <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
                 <Feather name="search" size={18} color={colors.textSecondary} />
                 <TextInput
-                  style={[styles.searchInput, { color: colors.text }]}
+                  style={[styles.searchInput, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}
                   placeholder="e.g. RV-2024-001234"
                   placeholderTextColor={colors.textSecondary}
                   value={trackingNumber}
@@ -185,12 +206,7 @@ export default function TrackOrdersScreen() {
             <Animated.View entering={FadeInDown.delay(200).springify()} style={[styles.trackingCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
               <View style={styles.trackingHeader}>
                 <MaterialCommunityIcons name="package-variant" size={22} color={colors.primary} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.trackingId, { color: colors.text }]}>{foundOrder.trackingNumber}</Text>
-                  {foundOrder.customerName ? (
-                    <Text style={[styles.trackingCustomer, { color: colors.textSecondary }]}>{foundOrder.customerName}</Text>
-                  ) : null}
-                </View>
+                <Text style={[styles.trackingId, { color: colors.text }]}>{foundOrder.trackingNumber}</Text>
               </View>
 
               <View style={[styles.routeRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
@@ -203,11 +219,11 @@ export default function TrackOrdersScreen() {
                     <View
                       style={[
                         styles.routeLineFill,
-                        { width: `${foundOrder.deliveryPercent ?? 0}%`, backgroundColor: colors.primary },
+                        { width: `${deliveryPercent}%`, backgroundColor: colors.primary },
                       ]}
                     />
                   </View>
-                  <Text style={[styles.routePercent, { color: colors.primary }]}>{foundOrder.deliveryPercent ?? 0}%</Text>
+                  <Text style={[styles.routePercent, { color: colors.primary }]}>{deliveryPercent}%</Text>
                 </View>
                 <View style={styles.routePoint}>
                   <View style={[styles.routeDot, { backgroundColor: colors.success }]} />
@@ -244,10 +260,11 @@ export default function TrackOrdersScreen() {
                         />
                       )}
                     </View>
-                    <View style={styles.stepContent}>
+                    <View style={[styles.stepContent, { alignItems: isRTL ? "flex-end" : "flex-start" }]}>
                       <Text
                         style={[
                           styles.stepTitle,
+                          { textAlign: isRTL ? "right" : "left" },
                           step.completed
                             ? { color: colors.text }
                             : { color: colors.textSecondary },
@@ -255,7 +272,6 @@ export default function TrackOrdersScreen() {
                       >
                         {step.title}
                       </Text>
-                      <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>{step.subtitle}</Text>
                     </View>
                     <Ionicons
                       name={step.icon as any}
@@ -412,11 +428,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
   },
-  trackingCustomer: {
-    fontSize: 12,
-    fontFamily: "Poppins_400Regular",
-    marginTop: 1,
-  },
   routeRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -464,7 +475,7 @@ const styles = StyleSheet.create({
   stepRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    minHeight: 56,
+    minHeight: 50,
   },
   stepIndicator: {
     alignItems: "center",
@@ -486,22 +497,18 @@ const styles = StyleSheet.create({
   stepLine: {
     width: 2,
     flex: 1,
-    minHeight: 28,
+    minHeight: 22,
     marginTop: 4,
     borderRadius: 1,
   },
   stepContent: {
     flex: 1,
-    paddingBottom: 16,
+    paddingBottom: 12,
   },
   stepTitle: {
-    fontSize: 14,
-    fontFamily: "Poppins_600SemiBold",
-  },
-  stepSubtitle: {
-    fontSize: 12,
-    fontFamily: "Poppins_400Regular",
-    marginTop: 2,
+    fontSize: 13,
+    fontFamily: "Poppins_500Medium",
+    lineHeight: 20,
   },
   emptyState: {
     alignItems: "center",
