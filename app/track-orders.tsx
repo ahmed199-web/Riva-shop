@@ -260,6 +260,15 @@ export default function TrackOrdersScreen() {
               <View style={styles.stepsContainer}>
                 {trackingSteps.map((step, index) => (
                   <View key={index} style={[styles.stepRow, { flexDirection: isRTL ? "row" : "row-reverse" }]}>
+                    <View style={styles.stepDateColumn}>
+                      {step.date ? (
+                        <Text style={[styles.stepDate, { color: step.completed ? colors.primary : colors.textSecondary }]}>
+                          {formatStepDate(step.date, language)}
+                        </Text>
+                      ) : (
+                        <Text style={styles.stepDatePlaceholder}>{" "}</Text>
+                      )}
+                    </View>
                     <View style={styles.stepIndicator}>
                       <View
                         style={[
@@ -286,30 +295,26 @@ export default function TrackOrdersScreen() {
                         />
                       )}
                     </View>
+                    <View style={[styles.stepIconWrap, { backgroundColor: step.completed ? colors.primary + "15" : "#E5E7EB30" }]}>
+                      <Ionicons
+                        name={step.icon as any}
+                        size={18}
+                        color={step.completed ? colors.primary : colors.textSecondary}
+                      />
+                    </View>
                     <View style={[styles.stepContent, { alignItems: isRTL ? "flex-end" : "flex-start" }]}>
-                      {step.date ? (
-                        <Text style={[styles.stepDate, { color: colors.primary }]}>
-                          {formatStepDate(step.date, language)}
-                        </Text>
-                      ) : null}
                       <Text
                         style={[
                           styles.stepTitle,
                           { textAlign: isRTL ? "right" : "left" },
                           step.completed
-                            ? { color: colors.text }
-                            : { color: colors.textSecondary },
+                            ? { color: colors.text, fontFamily: "Poppins_600SemiBold" }
+                            : { color: colors.textSecondary, fontFamily: "Poppins_400Regular" },
                         ]}
                       >
                         {step.title}
                       </Text>
                     </View>
-                    <Ionicons
-                      name={step.icon as any}
-                      size={20}
-                      color={step.completed ? colors.primary : colors.textSecondary}
-                      style={{ marginTop: step.date ? 18 : 0 }}
-                    />
                   </View>
                 ))}
               </View>
@@ -507,12 +512,26 @@ const styles = StyleSheet.create({
   stepRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    minHeight: 48,
+    minHeight: 52,
+  },
+  stepDateColumn: {
+    width: 38,
+    alignItems: "center",
+    justifyContent: "flex-start",
+    paddingTop: 3,
+  },
+  stepDate: {
+    fontSize: 11,
+    fontFamily: "Poppins_700Bold",
+    letterSpacing: 0.3,
+  },
+  stepDatePlaceholder: {
+    fontSize: 11,
   },
   stepIndicator: {
     alignItems: "center",
     width: 28,
-    marginHorizontal: 8,
+    marginHorizontal: 4,
   },
   stepCircle: {
     width: 24,
@@ -529,23 +548,28 @@ const styles = StyleSheet.create({
   stepLine: {
     width: 2,
     flex: 1,
-    minHeight: 20,
+    minHeight: 22,
     marginTop: 4,
     borderRadius: 1,
   },
+  stepIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginHorizontal: 6,
+  },
   stepContent: {
     flex: 1,
-    paddingBottom: 10,
-  },
-  stepDate: {
-    fontSize: 11,
-    fontFamily: "Poppins_700Bold",
-    marginBottom: 2,
+    paddingBottom: 12,
+    justifyContent: "center",
   },
   stepTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: "Poppins_500Medium",
-    lineHeight: 18,
+    lineHeight: 20,
+    letterSpacing: 0.1,
   },
   emptyState: {
     alignItems: "center",
