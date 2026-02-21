@@ -18,8 +18,6 @@ import * as ImagePicker from "expo-image-picker";
 import Animated, {
   FadeInDown,
   FadeInUp,
-  FadeIn,
-  FadeOut,
   useSharedValue,
   useAnimatedStyle,
   withRepeat,
@@ -57,61 +55,51 @@ interface MenuButtonProps {
 }
 
 function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: MenuButtonProps) {
-  const [showBubble, setShowBubble] = useState(false);
-  const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const darkOverlay = useSharedValue(0);
+  const navTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
-      if (bubbleTimer.current) clearTimeout(bubbleTimer.current);
+      if (navTimer.current) clearTimeout(navTimer.current);
     };
   }, []);
+
+  const overlayStyle = useAnimatedStyle(() => ({
+    opacity: darkOverlay.value,
+  }));
 
   const handlePress = () => {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-    setShowBubble(true);
-    bubbleTimer.current = setTimeout(() => {
-      setShowBubble(false);
+    darkOverlay.value = withTiming(1, { duration: 400, easing: Easing.out(Easing.quad) });
+    navTimer.current = setTimeout(() => {
       onPress();
-    }, 600);
+      darkOverlay.value = 0;
+    }, 450);
   };
 
   return (
     <Animated.View entering={FadeInDown.delay(200 + index * 100).springify()}>
-      <View style={{ position: "relative" }}>
-        <Pressable
-          onPress={handlePress}
-          style={({ pressed }) => [
-            styles.menuButton,
-            { transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.9 : 1 },
-          ]}
-        >
-          <Image source={bgImage} style={styles.menuBgImage} contentFit="cover" />
-          <View style={styles.menuOverlay} />
-          <View style={[styles.menuContent, isRTL && styles.menuContentRTL]}>
-            <View style={[styles.menuIconContainer, isRTL ? { marginLeft: 16, marginRight: 0 } : {}]}>{icon}</View>
-            <View style={[styles.menuTextContainer, isRTL && { alignItems: "flex-end" }]}>
-              <Text style={[styles.menuLabel, isRTL && { textAlign: "right" }]}>{label}</Text>
-              <Text style={[styles.menuSubtitle, isRTL && { textAlign: "right" }]}>{subtitle}</Text>
-            </View>
-            <Feather name={isRTL ? "chevron-left" : "chevron-right"} size={20} color="#D4A0E8" />
+      <Pressable
+        onPress={handlePress}
+        style={({ pressed }) => [
+          styles.menuButton,
+          { transform: [{ scale: pressed ? 0.97 : 1 }] },
+        ]}
+      >
+        <Image source={bgImage} style={styles.menuBgImage} contentFit="cover" />
+        <View style={styles.menuOverlay} />
+        <Animated.View style={[styles.menuDarkOverlay, overlayStyle]} pointerEvents="none" />
+        <View style={[styles.menuContent, isRTL && styles.menuContentRTL]}>
+          <View style={[styles.menuIconContainer, isRTL ? { marginLeft: 16, marginRight: 0 } : {}]}>{icon}</View>
+          <View style={[styles.menuTextContainer, isRTL && { alignItems: "flex-end" }]}>
+            <Text style={[styles.menuLabel, isRTL && { textAlign: "right" }]}>{label}</Text>
+            <Text style={[styles.menuSubtitle, isRTL && { textAlign: "right" }]}>{subtitle}</Text>
           </View>
-        </Pressable>
-
-        {showBubble && (
-          <Animated.View
-            entering={FadeIn.duration(200)}
-            exiting={FadeOut.duration(150)}
-            style={[styles.bubble, isRTL ? { right: 16 } : { left: 16 }]}
-          >
-            <View style={styles.bubbleInner}>
-              <Text style={styles.bubbleText}>{label}</Text>
-            </View>
-            <View style={[styles.bubbleArrow, isRTL ? { right: 14 } : { left: 14 }]} />
-          </Animated.View>
-        )}
-      </View>
+          <Feather name={isRTL ? "chevron-left" : "chevron-right"} size={20} color="#D4A0E8" />
+        </View>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -467,32 +455,9 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.5)",
     marginTop: 3,
   },
-  bubble: {
-    position: "absolute",
-    top: -44,
-    zIndex: 10,
-  },
-  bubbleInner: {
-    backgroundColor: "rgba(0,0,0,0.88)",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  bubbleText: {
-    fontSize: 13,
-    fontFamily: "Poppins_600SemiBold",
-    color: "#E4C1F0",
-  },
-  bubbleArrow: {
-    position: "absolute",
-    bottom: -6,
-    width: 0,
-    height: 0,
-    borderLeftWidth: 7,
-    borderRightWidth: 7,
-    borderTopWidth: 7,
-    borderLeftColor: "transparent",
-    borderRightColor: "transparent",
-    borderTopColor: "rgba(0,0,0,0.88)",
+  menuDarkOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    borderRadius: 16,
   },
 });
