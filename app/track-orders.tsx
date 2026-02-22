@@ -231,7 +231,7 @@ export default function TrackOrdersScreen() {
                 maxDate.setDate(maxDate.getDate() + 15);
                 const formatD = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
                 return (
-                  <View style={styles.estimatedRow}>
+                  <View style={[styles.estimatedRow, { borderColor: colors.primary + "40" }]}>
                     <Text style={[styles.estimatedText, { color: colors.text }]}>
                       {t("estimatedDelivery", language)} {t("from" as any, language)} {formatD(minDate)} {t("to" as any, language)} {formatD(maxDate)}
                     </Text>
@@ -479,8 +479,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-end",
     gap: 10,
-    paddingVertical: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     marginBottom: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
   },
   estimatedText: {
     fontSize: 15,
