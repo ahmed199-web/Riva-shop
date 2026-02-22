@@ -229,7 +229,7 @@ export default function TrackOrdersScreen() {
                 minDate.setDate(minDate.getDate() + 10);
                 const maxDate = new Date(createdDate);
                 maxDate.setDate(maxDate.getDate() + 15);
-                const formatD = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}`;
+                const formatD = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
                 return (
                   <View style={styles.estimatedRow}>
                     <Text style={[styles.estimatedText, { color: colors.text }]}>
