@@ -30,6 +30,7 @@ const { width } = Dimensions.get("window");
 const CARD_WIDTH = (width - 52) / 2;
 const STORAGE_KEY = "riva_latest_orders_v2";
 const STAFF_STORAGE_KEY = "riva_staff_members";
+const LOGGED_IN_KEY = "riva_logged_in_user";
 
 interface StaffMember {
   id: string;
@@ -395,7 +396,15 @@ export default function LatestOrdersScreen() {
       if (stored) {
         const parsed = JSON.parse(stored) as StaffMember[];
         setStaffMembers(parsed);
-        setIsFirstTime(parsed.length === 0);
+        if (parsed.length === 0) {
+          setIsFirstTime(true);
+        } else {
+          const savedUserId = await AsyncStorage.getItem(LOGGED_IN_KEY);
+          if (savedUserId) {
+            const user = parsed.find((s) => s.id === savedUserId);
+            if (user) setCurrentUser(user);
+          }
+        }
       } else {
         setIsFirstTime(true);
       }
@@ -424,12 +433,13 @@ export default function LatestOrdersScreen() {
     const updated = [admin];
     setStaffMembers(updated);
     await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    await AsyncStorage.setItem(LOGGED_IN_KEY, admin.id);
     setCurrentUser(admin);
     setIsFirstTime(false);
     setLoginError("");
   };
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     haptic();
     const field = loginField.trim().toLowerCase();
     const found = staffMembers.find(
@@ -439,6 +449,7 @@ export default function LatestOrdersScreen() {
     );
     if (found) {
       setCurrentUser(found);
+      await AsyncStorage.setItem(LOGGED_IN_KEY, found.id);
       setLoginError("");
       setLoginField("");
       setLoginPassword("");
@@ -447,8 +458,9 @@ export default function LatestOrdersScreen() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     haptic();
+    await AsyncStorage.removeItem(LOGGED_IN_KEY);
     setCurrentUser(null);
     setLoginField("");
     setLoginPassword("");
