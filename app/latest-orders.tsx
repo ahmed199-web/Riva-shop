@@ -34,7 +34,6 @@ const STAFF_STORAGE_KEY = "riva_staff_members";
 interface StaffMember {
   id: string;
   username: string;
-  email: string;
   password: string;
   isAdmin: boolean;
 }
@@ -384,12 +383,10 @@ export default function LatestOrdersScreen() {
   const [loginError, setLoginError] = useState("");
   const [isFirstTime, setIsFirstTime] = useState(false);
   const [setupUsername, setSetupUsername] = useState("");
-  const [setupEmail, setSetupEmail] = useState("");
   const [setupPassword, setSetupPassword] = useState("");
   const [staffModalVisible, setStaffModalVisible] = useState(false);
   const [addStaffMode, setAddStaffMode] = useState(false);
   const [newStaffUsername, setNewStaffUsername] = useState("");
-  const [newStaffEmail, setNewStaffEmail] = useState("");
   const [newStaffPassword, setNewStaffPassword] = useState("");
 
   const loadStaff = useCallback(async () => {
@@ -414,14 +411,13 @@ export default function LatestOrdersScreen() {
 
   const handleCreateAdmin = async () => {
     haptic();
-    if (!setupUsername.trim() || !setupEmail.trim() || !setupPassword.trim()) {
+    if (!setupUsername.trim() || !setupPassword.trim()) {
       setLoginError(t("fillRequired", language));
       return;
     }
     const admin: StaffMember = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
       username: setupUsername.trim(),
-      email: setupEmail.trim().toLowerCase(),
       password: setupPassword,
       isAdmin: true,
     };
@@ -438,7 +434,7 @@ export default function LatestOrdersScreen() {
     const field = loginField.trim().toLowerCase();
     const found = staffMembers.find(
       (s) =>
-        (s.username.toLowerCase() === field || s.email.toLowerCase() === field) &&
+        s.username.toLowerCase() === field &&
         s.password === loginPassword
     );
     if (found) {
@@ -461,14 +457,12 @@ export default function LatestOrdersScreen() {
 
   const handleAddStaff = async () => {
     haptic();
-    if (!newStaffUsername.trim() || !newStaffEmail.trim() || !newStaffPassword.trim()) {
+    if (!newStaffUsername.trim() || !newStaffPassword.trim()) {
       Alert.alert(t("fillRequired", language));
       return;
     }
     const exists = staffMembers.find(
-      (s) =>
-        s.username.toLowerCase() === newStaffUsername.trim().toLowerCase() ||
-        s.email.toLowerCase() === newStaffEmail.trim().toLowerCase()
+      (s) => s.username.toLowerCase() === newStaffUsername.trim().toLowerCase()
     );
     if (exists) {
       Alert.alert(t("staffExists", language));
@@ -477,7 +471,6 @@ export default function LatestOrdersScreen() {
     const newStaff: StaffMember = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
       username: newStaffUsername.trim(),
-      email: newStaffEmail.trim().toLowerCase(),
       password: newStaffPassword,
       isAdmin: false,
     };
@@ -485,7 +478,6 @@ export default function LatestOrdersScreen() {
     setStaffMembers(updated);
     await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
     setNewStaffUsername("");
-    setNewStaffEmail("");
     setNewStaffPassword("");
     setAddStaffMode(false);
     Alert.alert(t("staffAdded", language));
@@ -737,19 +729,6 @@ export default function LatestOrdersScreen() {
               </Animated.View>
               <Animated.View entering={FadeInUp.delay(500).springify()}>
                 <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
-                  {t("email", language)}
-                </Text>
-                <TextInput
-                  style={[styles.loginInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
-                  value={setupEmail}
-                  onChangeText={setSetupEmail}
-                  placeholderTextColor={colors.textSecondary}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                />
-              </Animated.View>
-              <Animated.View entering={FadeInUp.delay(600).springify()}>
-                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
                   {t("password", language)}
                 </Text>
                 <TextInput
@@ -777,7 +756,7 @@ export default function LatestOrdersScreen() {
             <>
               <Animated.View entering={FadeInUp.delay(400).springify()}>
                 <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
-                  {t("username", language)} / {t("email", language)}
+                  {t("username", language)}
                 </Text>
                 <TextInput
                   style={[styles.loginInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
@@ -1536,7 +1515,7 @@ export default function LatestOrdersScreen() {
                     {staff.username}
                   </Text>
                   <Text style={[styles.staffCardEmail, { color: colors.textSecondary }]}>
-                    {staff.email}
+                    {staff.isAdmin ? "Admin" : t("addStaff", language).split(" ")[0]}
                   </Text>
                 </View>
                 {currentUser && staff.id !== currentUser.id && (
@@ -1571,17 +1550,6 @@ export default function LatestOrdersScreen() {
                   autoCapitalize="none"
                 />
                 <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left", marginTop: 12 }]}>
-                  {t("email", language)}
-                </Text>
-                <TextInput
-                  style={[styles.loginInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
-                  value={newStaffEmail}
-                  onChangeText={setNewStaffEmail}
-                  placeholderTextColor={colors.textSecondary}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                />
-                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left", marginTop: 12 }]}>
                   {t("password", language)}
                 </Text>
                 <TextInput
@@ -1597,7 +1565,6 @@ export default function LatestOrdersScreen() {
                       haptic();
                       setAddStaffMode(false);
                       setNewStaffUsername("");
-                      setNewStaffEmail("");
                       setNewStaffPassword("");
                     }}
                     style={[styles.addStaffActionBtn, { backgroundColor: colors.border }]}
