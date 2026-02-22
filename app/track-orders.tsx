@@ -231,14 +231,11 @@ export default function TrackOrdersScreen() {
                 maxDate.setDate(maxDate.getDate() + 15);
                 const formatD = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}`;
                 return (
-                  <View style={[styles.estimatedRow, { backgroundColor: colors.primary + "10", borderColor: colors.primary + "25" }]}>
-                    <Text style={[styles.estimatedDate, { color: colors.text }]}>
-                      {t("from" as any, language)} {formatD(minDate)} {t("to" as any, language)} {formatD(maxDate)}
+                  <View style={[styles.estimatedRow, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+                    <Text style={[styles.estimatedText, { color: "#fff" }]}>
+                      {t("estimatedDelivery", language)} {t("from" as any, language)} {formatD(minDate)} {t("to" as any, language)} {formatD(maxDate)}
                     </Text>
-                    <Text style={[styles.estimatedLabel, { color: colors.primary }]}>
-                      {t("estimatedDelivery", language)}
-                    </Text>
-                    <Ionicons name="calendar-outline" size={16} color={colors.primary} />
+                    <Ionicons name="calendar-outline" size={16} color="#fff" />
                   </View>
                 );
               })()}
@@ -480,6 +477,7 @@ const styles = StyleSheet.create({
   estimatedRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "flex-end",
     gap: 8,
     paddingVertical: 10,
     paddingHorizontal: 14,
@@ -487,14 +485,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 16,
   },
-  estimatedLabel: {
+  estimatedText: {
     fontSize: 13,
-    fontFamily: "Poppins_700Bold",
-    letterSpacing: 0.3,
-  },
-  estimatedDate: {
-    fontSize: 13,
-    fontFamily: "Poppins_700Bold",
+    fontFamily: "Poppins_600SemiBold",
     letterSpacing: 0.3,
   },
   routeRow: {
