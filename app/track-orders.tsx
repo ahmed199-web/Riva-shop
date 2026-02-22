@@ -231,11 +231,11 @@ export default function TrackOrdersScreen() {
                 maxDate.setDate(maxDate.getDate() + 15);
                 const formatD = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}`;
                 return (
-                  <View style={[styles.estimatedRow, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
-                    <Text style={[styles.estimatedText, { color: "#fff" }]}>
+                  <View style={styles.estimatedRow}>
+                    <Text style={[styles.estimatedText, { color: colors.text }]}>
                       {t("estimatedDelivery", language)} {t("from" as any, language)} {formatD(minDate)} {t("to" as any, language)} {formatD(maxDate)}
                     </Text>
-                    <Ionicons name="calendar-outline" size={16} color="#fff" />
+                    <Ionicons name="calendar-outline" size={20} color={colors.primary} />
                   </View>
                 );
               })()}
@@ -478,17 +478,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    marginBottom: 16,
+    gap: 10,
+    paddingVertical: 6,
+    marginBottom: 14,
   },
   estimatedText: {
-    fontSize: 13,
-    fontFamily: "Poppins_600SemiBold",
-    letterSpacing: 0.3,
+    fontSize: 15,
+    fontFamily: "Poppins_700Bold",
+    letterSpacing: 0.2,
   },
   routeRow: {
     flexDirection: "row",
