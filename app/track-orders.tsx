@@ -231,14 +231,16 @@ export default function TrackOrdersScreen() {
                 maxDate.setDate(maxDate.getDate() + 15);
                 const formatD = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}`;
                 return (
-                  <View style={[styles.estimatedRow, { backgroundColor: colors.success + "12", borderColor: colors.success + "30" }]}>
-                    <Ionicons name="calendar-outline" size={18} color={colors.success} />
-                    <Text style={[styles.estimatedLabel, { color: colors.success }]}>
-                      {t("estimatedDelivery", language)}
-                    </Text>
-                    <Text style={[styles.estimatedDate, { color: colors.success }]}>
-                      {formatD(minDate)} - {formatD(maxDate)}
-                    </Text>
+                  <View style={[styles.estimatedRow, { backgroundColor: colors.primary + "10", borderColor: colors.primary + "25" }]}>
+                    <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+                    <View style={styles.estimatedContent}>
+                      <Text style={[styles.estimatedLabel, { color: colors.textSecondary }]}>
+                        {t("estimatedDelivery", language)}
+                      </Text>
+                      <Text style={[styles.estimatedDate, { color: colors.text }]}>
+                        {formatD(minDate)} - {formatD(maxDate)}
+                      </Text>
+                    </View>
                   </View>
                 );
               })()}
@@ -480,20 +482,23 @@ const styles = StyleSheet.create({
   estimatedRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     borderRadius: 12,
     borderWidth: 1,
     marginBottom: 16,
   },
-  estimatedLabel: {
-    fontSize: 12,
-    fontFamily: "Poppins_500Medium",
+  estimatedContent: {
     flex: 1,
   },
+  estimatedLabel: {
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
+    marginBottom: 2,
+  },
   estimatedDate: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: "Poppins_700Bold",
   },
   routeRow: {
