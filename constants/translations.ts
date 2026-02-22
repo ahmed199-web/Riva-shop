@@ -6,7 +6,7 @@ const translations = {
   slideToStart: { ar: "اسحب للبدء", en: "Slide to Start" },
   trackCustomerOrders: { ar: "تتبع طلبات الزبائن", en: "Track Customer Orders" },
   trackSubtitle: { ar: "تابع طلبك من الصين الى العراق", en: "Track your order from China to Iraq" },
-  latestOrders: { ar: "موظفي ريفا شوب", en: "Riva Shop Staff" },
+  latestOrders: { ar: "ابطال مجموعة ريفا للتسوق", en: "Riva Shopping Group Heroes" },
   latestSubtitle: { ar: "مسموح فقط لابطال مجموعة ريفا للتسوق", en: "Only for Riva Shopping Group heroes" },
   directSales: { ar: "مبيعات مباشرة", en: "Direct Sales" },
   directSubtitle: { ar: "تصفح المنتجات المتاحة للشراء", en: "Browse items available for purchase" },
