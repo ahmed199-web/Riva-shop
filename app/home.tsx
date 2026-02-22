@@ -186,13 +186,6 @@ export default function HomeScreen() {
       bg: menuBgTrack,
     },
     {
-      icon: <Ionicons name="receipt-outline" size={26} color="#D4A0E8" />,
-      label: t("latestOrders", language),
-      subtitle: t("latestSubtitle", language),
-      route: "/latest-orders" as const,
-      bg: menuBgLatest,
-    },
-    {
       icon: <MaterialCommunityIcons name="shopping-outline" size={26} color="#D4A0E8" />,
       label: t("directSales", language),
       subtitle: t("directSubtitle", language),
@@ -205,6 +198,13 @@ export default function HomeScreen() {
       subtitle: t("contactSubtitle", language),
       route: "/contact" as const,
       bg: menuBgContact,
+    },
+    {
+      icon: <Ionicons name="people-outline" size={26} color="#D4A0E8" />,
+      label: t("latestOrders", language),
+      subtitle: t("latestSubtitle", language),
+      route: "/latest-orders" as const,
+      bg: menuBgLatest,
     },
   ];
 
