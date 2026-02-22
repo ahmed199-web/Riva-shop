@@ -865,7 +865,7 @@ export default function LatestOrdersScreen() {
                 <Ionicons name="settings-outline" size={22} color={colors.textLight} />
               </Pressable>
             )}
-            {currentUser.isAdmin && (
+            {false && currentUser.isAdmin && (
               <Pressable
                 onPress={() => {
                   haptic();
