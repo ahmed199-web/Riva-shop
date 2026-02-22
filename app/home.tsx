@@ -103,7 +103,7 @@ function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: M
   );
 }
 
-function StoryRing({ hasStories, onPress, onAddStory, isDark }: { hasStories: boolean; onPress: () => void; onAddStory: () => void; isDark: boolean }) {
+function StoryRing({ hasStories, onPress, isDark }: { hasStories: boolean; onPress: () => void; isDark: boolean }) {
   const rotation = useSharedValue(0);
 
   useEffect(() => {
@@ -167,12 +167,6 @@ export default function HomeScreen() {
     setShowStoryViewer(true);
   };
 
-  const handleAddStory = () => {
-    if (Platform.OS !== "web") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    setShowStoryViewer(true);
-  };
 
   const menuItems = [
     {
@@ -229,7 +223,6 @@ export default function HomeScreen() {
             <StoryRing
               hasStories={hasStories}
               onPress={handleOpenStories}
-              onAddStory={handleAddStory}
               isDark={isDark}
             />
           </Animated.View>
@@ -363,17 +356,6 @@ const styles = StyleSheet.create({
   logoImage: {
     width: "100%",
     height: "100%",
-  },
-  addStoryBtn: {
-    position: "absolute",
-    bottom: -2,
-    right: -2,
-    backgroundColor: "#050E3C",
-    borderRadius: 14,
-    width: 28,
-    height: 28,
-    alignItems: "center",
-    justifyContent: "center",
   },
   brandTagline: {
     fontSize: 22,

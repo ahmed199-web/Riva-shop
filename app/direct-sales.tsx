@@ -111,12 +111,6 @@ export default function DirectSalesScreen() {
           </Text>
           <Text style={[styles.cardPrice, { color: colors.primary }]}>{item.price}</Text>
         </View>
-        <Pressable
-          onPress={() => deleteItem(item.id)}
-          style={styles.deleteButton}
-        >
-          <Ionicons name="close" size={16} color={colors.error} />
-        </Pressable>
       </View>
     </Animated.View>
   );
