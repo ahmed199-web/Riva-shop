@@ -12,6 +12,7 @@ import {
   ScrollView,
   TextInput,
   Alert,
+  Share,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -32,6 +33,16 @@ const CARD_WIDTH = (width - 52) / 2;
 const STORAGE_KEY = "riva_latest_orders_v2";
 const STAFF_STORAGE_KEY = "riva_staff_members";
 const LOGGED_IN_KEY = "riva_logged_in_user";
+const ORDER_SEQ_KEY = "riva_order_sequence";
+
+const SIZE_OPTIONS = ["بدون", "XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL", "4XL", "5XL", "28", "30", "32", "34", "36", "38", "40", "42", "44", "46", "48", "50", "52", "54", "56", "58", "غير ذلك"];
+
+const PLATFORM_OPTIONS = [
+  { key: "instagram", icon: "logo-instagram" as const, label: "instagram" },
+  { key: "facebook", icon: "logo-facebook" as const, label: "facebook" },
+  { key: "whatsapp", icon: "logo-whatsapp" as const, label: "whatsapp" },
+  { key: "tiktok", icon: "logo-tiktok" as const, label: "tiktok" },
+];
 
 interface StaffMember {
   id: string;
@@ -44,21 +55,27 @@ interface ProductItem {
   id: string;
   imageUri: string;
   size: string;
+  customSize?: string;
   price: number;
   quantity: number;
 }
 
 interface FullOrder {
   id: string;
+  orderNumber: number;
   orderType: string;
   customerName: string;
   customerProvince: string;
   customerArea: string;
+  nearestPoint?: string;
   customerPhone1: string;
   customerPhone2: string;
   products: ProductItem[];
   totalCost: number;
   totalItems: number;
+  deliveryFee: number;
+  accountPlatform?: string;
+  accountScreenshot?: string;
   date: string;
 }
 
@@ -84,12 +101,14 @@ function AdminOrderCard({
   colors,
   language,
   onDelete,
+  onEdit,
 }: {
   item: FullOrder;
   index: number;
   colors: ReturnType<typeof getColors>;
   language: "ar" | "en";
   onDelete: (id: string) => void;
+  onEdit: (item: FullOrder) => void;
 }) {
   const isAr = language === "ar";
   const categoryInfo = ORDER_CATEGORIES.find((c) => c.key === item.orderType);
@@ -131,14 +150,27 @@ function AdminOrderCard({
               {t(item.orderType as any, language)}
             </Text>
           </View>
-          <Pressable
-            onPress={() => {
-              haptic();
-              onDelete(item.id);
-            }}
-          >
-            <Ionicons name="trash-outline" size={20} color={colors.error} />
-          </Pressable>
+          <View style={{ flexDirection: isAr ? "row-reverse" : "row", gap: 8, alignItems: "center" }}>
+            <Text style={[styles.orderNumberBadge, { color: colors.primary }]}>
+              #{String(item.orderNumber || 0).padStart(3, "0")}
+            </Text>
+            <Pressable
+              onPress={() => {
+                haptic();
+                onEdit(item);
+              }}
+            >
+              <Ionicons name="create-outline" size={20} color={colors.info} />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                haptic();
+                onDelete(item.id);
+              }}
+            >
+              <Ionicons name="trash-outline" size={20} color={colors.error} />
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.adminCardBody}>
@@ -186,6 +218,7 @@ function AdminOrderCard({
               ]}
             >
               {item.customerProvince} - {item.customerArea}
+              {item.nearestPoint ? ` (${item.nearestPoint})` : ""}
             </Text>
           </View>
           <View
@@ -238,7 +271,7 @@ function AdminOrderCard({
                       { color: colors.text },
                     ]}
                   >
-                    {t("size", language)}: {product.size}
+                    {t("size", language)}: {product.size === "غير ذلك" ? product.customSize || product.size : product.size}
                   </Text>
                   <Text
                     style={[
@@ -246,7 +279,7 @@ function AdminOrderCard({
                       { color: colors.primary },
                     ]}
                   >
-                    ${product.price}
+                    {product.price}
                   </Text>
                   <Text
                     style={[
@@ -276,7 +309,15 @@ function AdminOrderCard({
               {t("totalCost", language)}
             </Text>
             <Text style={[styles.totalValue, { color: colors.primary }]}>
-              ${item.totalCost}
+              {item.totalCost}
+            </Text>
+          </View>
+          <View style={[styles.totalBox, { backgroundColor: colors.primaryLight + "20" }]}>
+            <Text style={[styles.totalLabel, { color: colors.textSecondary }]}>
+              {t("deliveryFee", language)}
+            </Text>
+            <Text style={[styles.totalValue, { color: colors.primary }]}>
+              {item.deliveryFee || 0}
             </Text>
           </View>
           <View style={[styles.totalBox, { backgroundColor: colors.primaryLight + "20" }]}>
@@ -398,6 +439,21 @@ export default function LatestOrdersScreen() {
   const [storyCategory, setStoryCategory] = useState<StoryCategory>("womens_clothing");
   const { addStory: addStoryFn } = useStories();
 
+  const [showWelcome, setShowWelcome] = useState(false);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [savedOrder, setSavedOrder] = useState<FullOrder | null>(null);
+
+  const checkAndShowWelcome = useCallback(async (userId: string) => {
+    try {
+      const key = `riva_welcome_shown_${userId}`;
+      const stored = await AsyncStorage.getItem(key);
+      if (!stored || Date.now() - parseInt(stored) > 24 * 60 * 60 * 1000) {
+        setShowWelcome(true);
+        await AsyncStorage.setItem(key, Date.now().toString());
+      }
+    } catch {}
+  }, []);
+
   const loadStaff = useCallback(async () => {
     try {
       const stored = await AsyncStorage.getItem(STAFF_STORAGE_KEY);
@@ -410,7 +466,10 @@ export default function LatestOrdersScreen() {
           const savedUserId = await AsyncStorage.getItem(LOGGED_IN_KEY);
           if (savedUserId) {
             const user = parsed.find((s) => s.id === savedUserId);
-            if (user) setCurrentUser(user);
+            if (user) {
+              setCurrentUser(user);
+              checkAndShowWelcome(user.id);
+            }
           }
         }
       } else {
@@ -420,7 +479,7 @@ export default function LatestOrdersScreen() {
       setIsFirstTime(true);
     }
     setStaffLoading(false);
-  }, []);
+  }, [checkAndShowWelcome]);
 
   useEffect(() => {
     loadStaff();
@@ -445,6 +504,7 @@ export default function LatestOrdersScreen() {
     setCurrentUser(admin);
     setIsFirstTime(false);
     setLoginError("");
+    checkAndShowWelcome(admin.id);
   };
 
   const handleLogin = async () => {
@@ -461,6 +521,7 @@ export default function LatestOrdersScreen() {
       setLoginError("");
       setLoginField("");
       setLoginPassword("");
+      checkAndShowWelcome(found.id);
     } else {
       setLoginError(t("invalidCredentials", language));
     }
@@ -515,14 +576,19 @@ export default function LatestOrdersScreen() {
   const [formCustomerName, setFormCustomerName] = useState("");
   const [formProvince, setFormProvince] = useState("");
   const [formArea, setFormArea] = useState("");
+  const [formNearestPoint, setFormNearestPoint] = useState("");
   const [formPhone1, setFormPhone1] = useState("");
   const [formPhone2, setFormPhone2] = useState("");
   const [formProducts, setFormProducts] = useState<ProductItem[]>([]);
+  const [formDeliveryFee, setFormDeliveryFee] = useState("5000");
+  const [formAccountPlatform, setFormAccountPlatform] = useState("");
+  const [formAccountScreenshot, setFormAccountScreenshot] = useState("");
 
-  const formTotalCost = formProducts.reduce(
+  const formProductsCost = formProducts.reduce(
     (sum, p) => sum + p.price * p.quantity,
     0
   );
+  const formTotalCost = formProductsCost + (parseInt(formDeliveryFee) || 0);
   const formTotalItems = formProducts.reduce((sum, p) => sum + p.quantity, 0);
 
   const loadOrders = useCallback(async () => {
@@ -551,14 +617,36 @@ export default function LatestOrdersScreen() {
     setFormCustomerName("");
     setFormProvince("");
     setFormArea("");
+    setFormNearestPoint("");
     setFormPhone1("");
     setFormPhone2("");
     setFormProducts([]);
+    setFormDeliveryFee("5000");
+    setFormAccountPlatform("");
+    setFormAccountScreenshot("");
+    setEditingOrderId(null);
   };
 
   const openModal = () => {
     haptic();
     resetForm();
+    setModalVisible(true);
+  };
+
+  const openEditModal = (order: FullOrder) => {
+    haptic();
+    setEditingOrderId(order.id);
+    setFormOrderType(order.orderType);
+    setFormCustomerName(order.customerName);
+    setFormProvince(order.customerProvince);
+    setFormArea(order.customerArea);
+    setFormNearestPoint(order.nearestPoint || "");
+    setFormPhone1(order.customerPhone1);
+    setFormPhone2(order.customerPhone2);
+    setFormProducts(order.products.map(p => ({ ...p })));
+    setFormDeliveryFee((order.deliveryFee || 0).toString());
+    setFormAccountPlatform(order.accountPlatform || "");
+    setFormAccountScreenshot(order.accountScreenshot || "");
     setModalVisible(true);
   };
 
@@ -594,6 +682,19 @@ export default function LatestOrdersScreen() {
     setFormProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
+  const pickAccountScreenshot = async () => {
+    haptic();
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setFormAccountScreenshot(result.assets[0].uri);
+    }
+  };
+
   const submitOrder = async () => {
     haptic();
     if (!formCustomerName.trim() || !formProvince.trim() || !formArea.trim() || !formPhone1.trim()) {
@@ -601,23 +702,76 @@ export default function LatestOrdersScreen() {
       return;
     }
 
-    const totalCost = formProducts.reduce(
+    const productsCost = formProducts.reduce(
       (sum, p) => sum + p.price * p.quantity,
       0
     );
+    const deliveryFee = parseInt(formDeliveryFee) || 0;
+    const totalCost = productsCost + deliveryFee;
     const totalItems = formProducts.reduce((sum, p) => sum + p.quantity, 0);
+
+    const finalProducts = formProducts.map(p => ({
+      ...p,
+      size: p.size === "غير ذلك" && p.customSize ? p.customSize : p.size,
+    }));
+
+    if (editingOrderId) {
+      const existingOrder = orders.find(o => o.id === editingOrderId);
+      const updatedOrder: FullOrder = {
+        id: editingOrderId,
+        orderNumber: existingOrder?.orderNumber || 0,
+        orderType: formOrderType,
+        customerName: formCustomerName.trim(),
+        customerProvince: formProvince.trim(),
+        customerArea: formArea.trim(),
+        nearestPoint: formNearestPoint.trim() || undefined,
+        customerPhone1: formPhone1.trim(),
+        customerPhone2: formPhone2.trim(),
+        products: finalProducts,
+        totalCost,
+        totalItems,
+        deliveryFee,
+        accountPlatform: formAccountPlatform || undefined,
+        accountScreenshot: formAccountScreenshot || undefined,
+        date: existingOrder?.date || new Date().toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        }),
+      };
+      const updated = orders.map(o => o.id === editingOrderId ? updatedOrder : o);
+      setOrders(updated);
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      setModalVisible(false);
+      resetForm();
+      setSavedOrder(updatedOrder);
+      Alert.alert(t("orderUpdated", language));
+      return;
+    }
+
+    let seq = 1;
+    try {
+      const storedSeq = await AsyncStorage.getItem(ORDER_SEQ_KEY);
+      if (storedSeq) seq = parseInt(storedSeq) + 1;
+    } catch {}
+    await AsyncStorage.setItem(ORDER_SEQ_KEY, seq.toString());
 
     const newOrder: FullOrder = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+      orderNumber: seq,
       orderType: formOrderType,
       customerName: formCustomerName.trim(),
       customerProvince: formProvince.trim(),
       customerArea: formArea.trim(),
+      nearestPoint: formNearestPoint.trim() || undefined,
       customerPhone1: formPhone1.trim(),
       customerPhone2: formPhone2.trim(),
-      products: formProducts,
+      products: finalProducts,
       totalCost,
       totalItems,
+      deliveryFee,
+      accountPlatform: formAccountPlatform || undefined,
+      accountScreenshot: formAccountScreenshot || undefined,
       date: new Date().toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
@@ -630,7 +784,31 @@ export default function LatestOrdersScreen() {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     setModalVisible(false);
     resetForm();
+    setSavedOrder(newOrder);
     Alert.alert(t("orderAdded", language));
+  };
+
+  const shareOrderText = async (order: FullOrder) => {
+    haptic();
+    const lines: string[] = [];
+    lines.push(`${t("orderNumber", language)}: #${String(order.orderNumber || 0).padStart(3, "0")}`);
+    lines.push(`${t("customerNameLabel", language)}: ${order.customerName}`);
+    lines.push(`${t("customerProvince", language)}: ${order.customerProvince}`);
+    lines.push(`${t("customerArea", language)}: ${order.customerArea}`);
+    if (order.nearestPoint) lines.push(`${t("nearestPoint", language)}: ${order.nearestPoint}`);
+    lines.push(`${t("customerPhone1", language)}: ${order.customerPhone1}`);
+    if (order.customerPhone2) lines.push(`${t("customerPhone2", language)}: ${order.customerPhone2}`);
+    lines.push("");
+    order.products.forEach((p, i) => {
+      lines.push(`${t("productImages", language)} ${i + 1}: ${t("size", language)}=${p.size === "غير ذلك" ? p.customSize || p.size : p.size}, ${t("price", language)}=${p.price}, ${t("quantity", language)}=${p.quantity}`);
+    });
+    lines.push("");
+    lines.push(`${t("deliveryFee", language)}: ${order.deliveryFee || 0}`);
+    lines.push(`${t("totalCost", language)}: ${order.totalCost}`);
+    lines.push(`${t("totalItems", language)}: ${order.totalItems}`);
+    try {
+      await Share.share({ message: lines.join("\n") });
+    } catch {}
   };
 
   const confirmDeleteOrder = (id: string) => {
@@ -733,6 +911,7 @@ export default function LatestOrdersScreen() {
       colors={colors}
       language={language}
       onDelete={confirmDeleteOrder}
+      onEdit={openEditModal}
     />
   );
 
@@ -1059,6 +1238,45 @@ export default function LatestOrdersScreen() {
       />
 
       <Modal
+        visible={showWelcome}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowWelcome(false)}
+      >
+        <View style={styles.welcomeOverlay}>
+          <LinearGradient
+            colors={["#4C1D95", "#7C3AED", "#D97706"]}
+            style={styles.welcomeCard}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.welcomeContent}>
+              <View style={styles.welcomeIconCircle}>
+                <Ionicons name="star" size={40} color="#FBBF24" />
+              </View>
+              <Text style={styles.welcomeTitle}>
+                {t("welcomeTitle", language)}
+              </Text>
+              <Text style={styles.welcomeSubtitle}>
+                {t("welcomeSubtitle", language)}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setShowWelcome(false);
+                }}
+                style={styles.welcomeButton}
+              >
+                <Text style={styles.welcomeButtonText}>
+                  {t("welcomeButton", language)}
+                </Text>
+              </Pressable>
+            </Animated.View>
+          </LinearGradient>
+        </View>
+      </Modal>
+
+      <Modal
         visible={deleteConfirmId !== null}
         transparent
         animationType="fade"
@@ -1134,6 +1352,75 @@ export default function LatestOrdersScreen() {
       </Modal>
 
       <Modal
+        visible={savedOrder !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSavedOrder(null)}
+      >
+        <View style={styles.deleteOverlay}>
+          <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+              <Text style={[styles.summaryTitle, { color: colors.primary }]}>
+                {t("orderSummary", language)}
+              </Text>
+              {savedOrder && (
+                <>
+                  <Text style={[styles.summaryOrderNum, { color: colors.text }]}>
+                    #{String(savedOrder.orderNumber || 0).padStart(3, "0")}
+                  </Text>
+                  <View style={[styles.summaryRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <Ionicons name="person-outline" size={16} color={colors.textSecondary} />
+                    <Text style={[styles.summaryText, { color: colors.text }]}>{savedOrder.customerName}</Text>
+                  </View>
+                  <View style={[styles.summaryRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <Ionicons name="location-outline" size={16} color={colors.textSecondary} />
+                    <Text style={[styles.summaryText, { color: colors.text }]}>{savedOrder.customerProvince} - {savedOrder.customerArea}</Text>
+                  </View>
+                  <View style={[styles.summaryRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <Ionicons name="call-outline" size={16} color={colors.textSecondary} />
+                    <Text style={[styles.summaryText, { color: colors.text }]}>{savedOrder.customerPhone1}</Text>
+                  </View>
+                  {savedOrder.products.map((p, i) => (
+                    <View key={p.id} style={[styles.summaryProductRow, { borderColor: colors.border }]}>
+                      <Text style={[styles.summaryText, { color: colors.text }]}>
+                        {t("size", language)}: {p.size === "غير ذلك" ? p.customSize || p.size : p.size} | {t("price", language)}: {p.price} | x{p.quantity}
+                      </Text>
+                    </View>
+                  ))}
+                  <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("deliveryFee", language)}:</Text>
+                    <Text style={[styles.summaryTotalValue, { color: colors.primary }]}>{savedOrder.deliveryFee || 0}</Text>
+                  </View>
+                  <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("totalCost", language)}:</Text>
+                    <Text style={[styles.summaryTotalValue, { color: colors.primary }]}>{savedOrder.totalCost}</Text>
+                  </View>
+                </>
+              )}
+            </ScrollView>
+            <View style={[styles.summaryActions, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setSavedOrder(null);
+                }}
+                style={[styles.summaryActionBtn, { backgroundColor: colors.border }]}
+              >
+                <Text style={[styles.summaryActionText, { color: colors.text }]}>{t("close", language)}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => savedOrder && shareOrderText(savedOrder)}
+                style={[styles.summaryActionBtn, { backgroundColor: colors.primary }]}
+              >
+                <Ionicons name="share-outline" size={18} color={colors.textLight} />
+                <Text style={[styles.summaryActionText, { color: colors.textLight }]}>{t("shareOrder", language)}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
         visible={modalVisible}
         animationType="slide"
         presentationStyle="fullScreen"
@@ -1159,13 +1446,14 @@ export default function LatestOrdersScreen() {
                 onPress={() => {
                   haptic();
                   setModalVisible(false);
+                  resetForm();
                 }}
                 style={styles.headerButton}
               >
                 <Ionicons name="close" size={24} color={colors.textLight} />
               </Pressable>
               <Text style={[styles.headerTitle, { color: colors.textLight }]}>
-                {t("addNewOrder", language)}
+                {editingOrderId ? t("editOrder", language) : t("addNewOrder", language)}
               </Text>
               <View style={{ width: 40 }} />
             </View>
@@ -1314,6 +1602,29 @@ export default function LatestOrdersScreen() {
                 { color: colors.text, textAlign: isAr ? "right" : "left" },
               ]}
             >
+              {t("nearestPoint", language)} ({t("optional", language)})
+            </Text>
+            <TextInput
+              style={[
+                styles.formInput,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  color: colors.text,
+                  textAlign: isAr ? "right" : "left",
+                },
+              ]}
+              value={formNearestPoint}
+              onChangeText={setFormNearestPoint}
+              placeholderTextColor={colors.textSecondary}
+            />
+
+            <Text
+              style={[
+                styles.formLabel,
+                { color: colors.text, textAlign: isAr ? "right" : "left" },
+              ]}
+            >
               {t("customerPhone1", language)}
             </Text>
             <TextInput
@@ -1338,7 +1649,7 @@ export default function LatestOrdersScreen() {
                 { color: colors.text, textAlign: isAr ? "right" : "left" },
               ]}
             >
-              {t("customerPhone2", language)}
+              {t("customerPhone2", language)} ({t("optional", language)})
             </Text>
             <TextInput
               style={[
@@ -1355,6 +1666,116 @@ export default function LatestOrdersScreen() {
               keyboardType="numeric"
               placeholderTextColor={colors.textSecondary}
             />
+
+            <Text
+              style={[
+                styles.formLabel,
+                { color: colors.text, textAlign: isAr ? "right" : "left" },
+              ]}
+            >
+              {t("deliveryFee", language)}
+            </Text>
+            <TextInput
+              style={[
+                styles.formInput,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  color: colors.text,
+                  textAlign: isAr ? "right" : "left",
+                },
+              ]}
+              value={formDeliveryFee}
+              onChangeText={setFormDeliveryFee}
+              keyboardType="numeric"
+              placeholderTextColor={colors.textSecondary}
+            />
+
+            <Text
+              style={[
+                styles.formLabel,
+                { color: colors.text, textAlign: isAr ? "right" : "left" },
+              ]}
+            >
+              {t("accountScreenshot", language)} ({t("optional", language)})
+            </Text>
+            <Text
+              style={[
+                styles.formLabel,
+                { color: colors.textSecondary, textAlign: isAr ? "right" : "left", fontSize: 12, marginTop: 0 },
+              ]}
+            >
+              {t("selectPlatform", language)}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.categoryContainer}
+            >
+              {PLATFORM_OPTIONS.map((plat) => (
+                <Pressable
+                  key={plat.key}
+                  onPress={() => {
+                    haptic();
+                    setFormAccountPlatform(formAccountPlatform === plat.key ? "" : plat.key);
+                  }}
+                  style={[
+                    styles.categoryPill,
+                    {
+                      backgroundColor:
+                        formAccountPlatform === plat.key
+                          ? colors.primary
+                          : colors.card,
+                      borderColor:
+                        formAccountPlatform === plat.key
+                          ? colors.primary
+                          : colors.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={plat.icon}
+                    size={18}
+                    color={
+                      formAccountPlatform === plat.key
+                        ? colors.textLight
+                        : colors.textSecondary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.categoryPillText,
+                      {
+                        color:
+                          formAccountPlatform === plat.key
+                            ? colors.textLight
+                            : colors.textSecondary,
+                      },
+                    ]}
+                  >
+                    {t(plat.label as any, language)}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            {formAccountPlatform ? (
+              <Pressable
+                onPress={pickAccountScreenshot}
+                style={[styles.imagePickerButton, { borderColor: colors.primary, backgroundColor: colors.primaryLight + "15", marginTop: 8 }]}
+              >
+                {formAccountScreenshot ? (
+                  <Image source={{ uri: formAccountScreenshot }} style={styles.pickedImageSmall} contentFit="cover" />
+                ) : (
+                  <View style={styles.imagePickerPlaceholderSmall}>
+                    <Ionicons name="camera-outline" size={28} color={colors.primary} />
+                    <Text style={[styles.imagePickerText, { color: colors.primary }]}>
+                      {t("addImage", language)}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            ) : null}
 
             <Text
               style={[
@@ -1394,6 +1815,39 @@ export default function LatestOrdersScreen() {
                       >
                         {t("size", language)}
                       </Text>
+                    </View>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 4, paddingVertical: 2 }}
+                    >
+                      {SIZE_OPTIONS.map((sz) => (
+                        <Pressable
+                          key={sz}
+                          onPress={() => {
+                            haptic();
+                            updateProduct(product.id, "size", sz);
+                          }}
+                          style={[
+                            styles.sizePill,
+                            {
+                              backgroundColor: product.size === sz ? colors.primary : colors.background,
+                              borderColor: product.size === sz ? colors.primary : colors.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.sizePillText,
+                              { color: product.size === sz ? colors.textLight : colors.textSecondary },
+                            ]}
+                          >
+                            {sz}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                    {product.size === "غير ذلك" && (
                       <TextInput
                         style={[
                           styles.formProductFieldInput,
@@ -1402,13 +1856,15 @@ export default function LatestOrdersScreen() {
                             borderColor: colors.border,
                             color: colors.text,
                             textAlign: isAr ? "right" : "left",
+                            marginTop: 4,
                           },
                         ]}
-                        value={product.size}
-                        onChangeText={(v) => updateProduct(product.id, "size", v)}
+                        value={product.customSize || ""}
+                        onChangeText={(v) => updateProduct(product.id, "customSize", v)}
+                        placeholder={t("customSize", language)}
                         placeholderTextColor={colors.textSecondary}
                       />
-                    </View>
+                    )}
                     <View style={styles.formProductFieldRow}>
                       <Text
                         style={[
@@ -1507,35 +1963,33 @@ export default function LatestOrdersScreen() {
                 {
                   backgroundColor: colors.card,
                   borderColor: colors.border,
-                  flexDirection: isAr ? "row-reverse" : "row",
                 },
               ]}
             >
-              <View style={styles.totalItem}>
-                <Text
-                  style={[styles.totalItemLabel, { color: colors.textSecondary }]}
-                >
-                  {t("totalCost", language)}
-                </Text>
-                <Text
-                  style={[styles.totalItemValue, { color: colors.primary }]}
-                >
-                  ${formTotalCost}
-                </Text>
-              </View>
-              <View
-                style={[styles.totalDivider, { backgroundColor: colors.border }]}
-              />
-              <View style={styles.totalItem}>
-                <Text
-                  style={[styles.totalItemLabel, { color: colors.textSecondary }]}
-                >
+              <View style={[styles.totalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                <Text style={[styles.totalItemLabel, { color: colors.textSecondary }]}>
                   {t("totalItems", language)}
                 </Text>
-                <Text
-                  style={[styles.totalItemValue, { color: colors.primary }]}
-                >
+                <Text style={[styles.totalItemValue, { color: colors.primary }]}>
                   {formTotalItems}
+                </Text>
+              </View>
+              <View style={[styles.totalDividerH, { backgroundColor: colors.border }]} />
+              <View style={[styles.totalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                <Text style={[styles.totalItemLabel, { color: colors.textSecondary }]}>
+                  {t("deliveryFee", language)}
+                </Text>
+                <Text style={[styles.totalItemValue, { color: colors.primary }]}>
+                  {parseInt(formDeliveryFee) || 0}
+                </Text>
+              </View>
+              <View style={[styles.totalDividerH, { backgroundColor: colors.border }]} />
+              <View style={[styles.totalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                <Text style={[styles.totalItemLabel, { color: colors.textSecondary, fontFamily: "Poppins_700Bold" as const }]}>
+                  {t("totalCost", language)}
+                </Text>
+                <Text style={[styles.totalItemValue, { color: colors.primary, fontSize: 22, fontFamily: "Poppins_700Bold" as const }]}>
+                  {formTotalCost}
                 </Text>
               </View>
             </View>
@@ -1547,7 +2001,7 @@ export default function LatestOrdersScreen() {
               <Text
                 style={[styles.submitButtonText, { color: colors.textLight }]}
               >
-                {t("addNewOrder", language)}
+                {editingOrderId ? t("updateOrder", language) : t("addNewOrder", language)}
               </Text>
             </Pressable>
           </ScrollView>
@@ -2026,6 +2480,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Poppins_600SemiBold",
   },
+  orderNumberBadge: {
+    fontSize: 13,
+    fontFamily: "Poppins_700Bold",
+  },
   adminCardBody: {
     paddingHorizontal: 14,
     gap: 6,
@@ -2076,6 +2534,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     borderTopWidth: 1,
     gap: 8,
+    flexWrap: "wrap",
   },
   totalBox: {
     paddingHorizontal: 12,
@@ -2245,13 +2704,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   formProductImage: {
-    width: 80,
-    height: 80,
+    width: 90,
+    height: 90,
     borderRadius: 10,
   },
   formProductFields: {
     flex: 1,
-    gap: 6,
+    gap: 8,
+    justifyContent: "center",
   },
   formProductFieldRow: {
     flexDirection: "row",
@@ -2261,16 +2721,30 @@ const styles = StyleSheet.create({
   formProductFieldLabel: {
     fontSize: 12,
     fontFamily: "Poppins_500Medium",
-    width: 50,
+    width: 55,
   },
   formProductFieldInput: {
     flex: 1,
-    height: 36,
+    height: 40,
     borderRadius: 8,
     borderWidth: 1,
     paddingHorizontal: 10,
+    paddingVertical: 0,
     fontSize: 13,
     fontFamily: "Poppins_400Regular",
+    justifyContent: "center",
+  },
+  sizePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    minWidth: 36,
+    alignItems: "center",
+  },
+  sizePillText: {
+    fontSize: 11,
+    fontFamily: "Poppins_500Medium",
   },
   removeProductButton: {
     position: "absolute",
@@ -2297,23 +2771,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 16,
     marginTop: 16,
-    justifyContent: "space-around",
+    gap: 12,
+  },
+  totalsRow: {
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   totalItem: {
     alignItems: "center",
     gap: 4,
   },
   totalItemLabel: {
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: "Poppins_400Regular",
   },
   totalItemValue: {
-    fontSize: 22,
-    fontFamily: "Poppins_700Bold",
+    fontSize: 16,
+    fontFamily: "Poppins_600SemiBold",
   },
   totalDivider: {
     width: 1,
     height: 40,
+  },
+  totalDividerH: {
+    height: 1,
+    width: "100%",
   },
   submitButton: {
     paddingVertical: 16,
@@ -2513,14 +2995,142 @@ const styles = StyleSheet.create({
     height: 200,
     borderRadius: 14,
   },
+  pickedImageSmall: {
+    width: "100%",
+    height: 120,
+    borderRadius: 14,
+  },
   imagePickerPlaceholder: {
     height: 200,
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
+  imagePickerPlaceholderSmall: {
+    height: 100,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
   imagePickerText: {
     fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  welcomeOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 30,
+  },
+  welcomeCard: {
+    width: "100%",
+    borderRadius: 24,
+    overflow: "hidden",
+  },
+  welcomeContent: {
+    alignItems: "center",
+    paddingVertical: 40,
+    paddingHorizontal: 24,
+    gap: 16,
+  },
+  welcomeIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  welcomeTitle: {
+    fontSize: 20,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFFFFF",
+    textAlign: "center",
+    lineHeight: 30,
+  },
+  welcomeSubtitle: {
+    fontSize: 15,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255,255,255,0.85)",
+    textAlign: "center",
+    lineHeight: 24,
+  },
+  welcomeButton: {
+    backgroundColor: "#FBBF24",
+    paddingHorizontal: 40,
+    paddingVertical: 14,
+    borderRadius: 24,
+    marginTop: 8,
+  },
+  welcomeButtonText: {
+    fontSize: 16,
+    fontFamily: "Poppins_700Bold",
+    color: "#4C1D95",
+  },
+  summaryCard: {
+    width: "100%",
+    maxHeight: "80%",
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+  },
+  summaryTitle: {
+    fontSize: 20,
+    fontFamily: "Poppins_700Bold",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  summaryOrderNum: {
+    fontSize: 24,
+    fontFamily: "Poppins_700Bold",
+    textAlign: "center",
+    marginBottom: 16,
+  },
+  summaryRow: {
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 8,
+  },
+  summaryText: {
+    fontSize: 14,
+    fontFamily: "Poppins_400Regular",
+    flex: 1,
+  },
+  summaryProductRow: {
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    marginBottom: 4,
+  },
+  summaryTotalsRow: {
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 8,
+  },
+  summaryTotalLabel: {
+    fontSize: 14,
+    fontFamily: "Poppins_500Medium",
+  },
+  summaryTotalValue: {
+    fontSize: 18,
+    fontFamily: "Poppins_700Bold",
+  },
+  summaryActions: {
+    gap: 12,
+    marginTop: 16,
+  },
+  summaryActionBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 6,
+  },
+  summaryActionText: {
+    fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
   },
 });
