@@ -30,6 +30,7 @@ const translations = {
   step8: { ar: "في الانتظار لاستلام الطلبات", en: "Waiting to receive orders" },
   step9: { ar: "الطلبات قيد الفرز", en: "Orders being sorted" },
   step10: { ar: "تم تسليم طلبك الى مندوب التوصيل يرجى ترك رقم الهاتف مفتوح", en: "Order delivered to courier, please keep your phone on" },
+  estimatedDelivery: { ar: "موعد التسليم المتوقع", en: "Estimated Delivery" },
   noOrderFound: { ar: "لم يتم العثور على طلب", en: "No order found" },
   checkTracking: { ar: "تحقق من رقم التتبع وحاول مرة أخرى", en: "Check your tracking number and try again" },
   searchPrompt: { ar: "أدخل رقم التتبع للبحث عن شحنتك", en: "Enter your tracking number to search for your shipment" },

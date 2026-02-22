@@ -223,6 +223,26 @@ export default function TrackOrdersScreen() {
                 <Text style={[styles.trackingId, { color: colors.text }]}>{foundOrder.trackingNumber}</Text>
               </View>
 
+              {(() => {
+                const createdDate = new Date(foundOrder.stepDates?.[0] || foundOrder.createdAt);
+                const minDate = new Date(createdDate);
+                minDate.setDate(minDate.getDate() + 10);
+                const maxDate = new Date(createdDate);
+                maxDate.setDate(maxDate.getDate() + 15);
+                const formatD = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}`;
+                return (
+                  <View style={[styles.estimatedRow, { backgroundColor: colors.success + "12", borderColor: colors.success + "30" }]}>
+                    <Ionicons name="calendar-outline" size={18} color={colors.success} />
+                    <Text style={[styles.estimatedLabel, { color: colors.success }]}>
+                      {t("estimatedDelivery", language)}
+                    </Text>
+                    <Text style={[styles.estimatedDate, { color: colors.success }]}>
+                      {formatD(minDate)} - {formatD(maxDate)}
+                    </Text>
+                  </View>
+                );
+              })()}
+
               <View style={[styles.routeRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
                 <View style={styles.routePoint}>
                   <View style={[styles.routeDot, { backgroundColor: colors.primary }]} />
@@ -456,6 +476,25 @@ const styles = StyleSheet.create({
   trackingId: {
     fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
+  },
+  estimatedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  estimatedLabel: {
+    fontSize: 12,
+    fontFamily: "Poppins_500Medium",
+    flex: 1,
+  },
+  estimatedDate: {
+    fontSize: 13,
+    fontFamily: "Poppins_700Bold",
   },
   routeRow: {
     flexDirection: "row",
