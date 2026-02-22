@@ -232,15 +232,13 @@ export default function TrackOrdersScreen() {
                 const formatD = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}`;
                 return (
                   <View style={[styles.estimatedRow, { backgroundColor: colors.primary + "10", borderColor: colors.primary + "25" }]}>
-                    <Ionicons name="calendar-outline" size={20} color={colors.primary} />
-                    <View style={styles.estimatedContent}>
-                      <Text style={[styles.estimatedLabel, { color: colors.textSecondary }]}>
-                        {t("estimatedDelivery", language)}
-                      </Text>
-                      <Text style={[styles.estimatedDate, { color: colors.text }]}>
-                        {formatD(minDate)} - {formatD(maxDate)}
-                      </Text>
-                    </View>
+                    <Ionicons name="calendar-outline" size={16} color={colors.primary} />
+                    <Text style={[styles.estimatedLabel, { color: colors.textSecondary }]}>
+                      {t("estimatedDelivery", language)}:
+                    </Text>
+                    <Text style={[styles.estimatedDate, { color: colors.text }]}>
+                      {formatD(minDate)} - {formatD(maxDate)}
+                    </Text>
                   </View>
                 );
               })()}
@@ -482,24 +480,21 @@ const styles = StyleSheet.create({
   estimatedRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
     borderWidth: 1,
     marginBottom: 16,
   },
-  estimatedContent: {
-    flex: 1,
-  },
   estimatedLabel: {
     fontSize: 12,
-    fontFamily: "Poppins_400Regular",
-    marginBottom: 2,
+    fontFamily: "Poppins_500Medium",
   },
   estimatedDate: {
-    fontSize: 15,
+    fontSize: 13,
     fontFamily: "Poppins_700Bold",
+    letterSpacing: 0.3,
   },
   routeRow: {
     flexDirection: "row",
