@@ -237,7 +237,7 @@ export default function TrackOrdersScreen() {
                       {t("estimatedDelivery", language)}:
                     </Text>
                     <Text style={[styles.estimatedDate, { color: colors.text }]}>
-                      {formatD(minDate)} - {formatD(maxDate)}
+                      {t("from" as any, language)} {formatD(minDate)} {t("to" as any, language)} {formatD(maxDate)}
                     </Text>
                   </View>
                 );
