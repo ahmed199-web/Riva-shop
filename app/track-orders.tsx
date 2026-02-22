@@ -21,7 +21,7 @@ import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t, Language } from "@/constants/translations";
 
 const STORAGE_KEY = "riva_tracked_orders";
-const TOTAL_STEPS = 17;
+const TOTAL_STEPS = 10;
 
 interface TrackedOrder {
   id: string;
@@ -42,26 +42,18 @@ interface TrackingStep {
 const STEP_ICONS = [
   "checkmark-circle",
   "cube-outline",
-  "construct-outline",
-  "gift-outline",
-  "document-text-outline",
   "car-outline",
   "airplane-outline",
-  "paper-plane-outline",
-  "download-outline",
   "send-outline",
   "navigate-outline",
   "location-outline",
   "time-outline",
-  "checkmark-done-outline",
-  "bus-outline",
   "layers-outline",
   "car-outline",
 ];
 
 const STEP_KEYS: (keyof typeof import("@/constants/translations"))[] = [
-  "step1", "step2", "step3", "step4", "step5", "step6", "step7", "step8", "step9",
-  "step10", "step11", "step12", "step13", "step14", "step15", "step16", "step17",
+  "step1", "step2", "step3", "step4", "step5", "step6", "step7", "step8", "step9", "step10",
 ] as any;
 
 const getStepData = (lang: Language) =>

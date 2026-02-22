@@ -23,7 +23,7 @@ import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
 
 const STORAGE_KEY = "riva_tracked_orders";
-const TOTAL_STEPS = 17;
+const TOTAL_STEPS = 10;
 
 export interface TrackedOrder {
   id: string;
@@ -36,19 +36,12 @@ export interface TrackedOrder {
 const STEP_ICONS = [
   "checkmark-circle",
   "cube-outline",
-  "construct-outline",
-  "gift-outline",
-  "document-text-outline",
   "car-outline",
   "airplane-outline",
-  "paper-plane-outline",
-  "download-outline",
   "send-outline",
   "navigate-outline",
   "location-outline",
   "time-outline",
-  "checkmark-done-outline",
-  "bus-outline",
   "layers-outline",
   "car-outline",
 ];
