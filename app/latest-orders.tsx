@@ -17,7 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 import { getColors } from "@/constants/colors";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
@@ -29,6 +29,15 @@ import { Image } from "expo-image";
 const { width } = Dimensions.get("window");
 const CARD_WIDTH = (width - 52) / 2;
 const STORAGE_KEY = "riva_latest_orders_v2";
+const STAFF_STORAGE_KEY = "riva_staff_members";
+
+interface StaffMember {
+  id: string;
+  username: string;
+  email: string;
+  password: string;
+  isAdmin: boolean;
+}
 
 interface ProductItem {
   id: string;
@@ -367,6 +376,129 @@ export default function LatestOrdersScreen() {
   const colors = getColors(isDark);
   const isAr = language === "ar";
 
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
+  const [currentUser, setCurrentUser] = useState<StaffMember | null>(null);
+  const [staffLoading, setStaffLoading] = useState(true);
+  const [loginField, setLoginField] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [isFirstTime, setIsFirstTime] = useState(false);
+  const [setupUsername, setSetupUsername] = useState("");
+  const [setupEmail, setSetupEmail] = useState("");
+  const [setupPassword, setSetupPassword] = useState("");
+  const [staffModalVisible, setStaffModalVisible] = useState(false);
+  const [addStaffMode, setAddStaffMode] = useState(false);
+  const [newStaffUsername, setNewStaffUsername] = useState("");
+  const [newStaffEmail, setNewStaffEmail] = useState("");
+  const [newStaffPassword, setNewStaffPassword] = useState("");
+
+  const loadStaff = useCallback(async () => {
+    try {
+      const stored = await AsyncStorage.getItem(STAFF_STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored) as StaffMember[];
+        setStaffMembers(parsed);
+        setIsFirstTime(parsed.length === 0);
+      } else {
+        setIsFirstTime(true);
+      }
+    } catch (e) {
+      setIsFirstTime(true);
+    }
+    setStaffLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadStaff();
+  }, [loadStaff]);
+
+  const handleCreateAdmin = async () => {
+    haptic();
+    if (!setupUsername.trim() || !setupEmail.trim() || !setupPassword.trim()) {
+      setLoginError(t("fillRequired", language));
+      return;
+    }
+    const admin: StaffMember = {
+      id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+      username: setupUsername.trim(),
+      email: setupEmail.trim().toLowerCase(),
+      password: setupPassword,
+      isAdmin: true,
+    };
+    const updated = [admin];
+    setStaffMembers(updated);
+    await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    setCurrentUser(admin);
+    setIsFirstTime(false);
+    setLoginError("");
+  };
+
+  const handleLogin = () => {
+    haptic();
+    const field = loginField.trim().toLowerCase();
+    const found = staffMembers.find(
+      (s) =>
+        (s.username.toLowerCase() === field || s.email.toLowerCase() === field) &&
+        s.password === loginPassword
+    );
+    if (found) {
+      setCurrentUser(found);
+      setLoginError("");
+      setLoginField("");
+      setLoginPassword("");
+    } else {
+      setLoginError(t("invalidCredentials", language));
+    }
+  };
+
+  const handleLogout = () => {
+    haptic();
+    setCurrentUser(null);
+    setLoginField("");
+    setLoginPassword("");
+    setLoginError("");
+  };
+
+  const handleAddStaff = async () => {
+    haptic();
+    if (!newStaffUsername.trim() || !newStaffEmail.trim() || !newStaffPassword.trim()) {
+      Alert.alert(t("fillRequired", language));
+      return;
+    }
+    const exists = staffMembers.find(
+      (s) =>
+        s.username.toLowerCase() === newStaffUsername.trim().toLowerCase() ||
+        s.email.toLowerCase() === newStaffEmail.trim().toLowerCase()
+    );
+    if (exists) {
+      Alert.alert(t("staffExists", language));
+      return;
+    }
+    const newStaff: StaffMember = {
+      id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+      username: newStaffUsername.trim(),
+      email: newStaffEmail.trim().toLowerCase(),
+      password: newStaffPassword,
+      isAdmin: false,
+    };
+    const updated = [...staffMembers, newStaff];
+    setStaffMembers(updated);
+    await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    setNewStaffUsername("");
+    setNewStaffEmail("");
+    setNewStaffPassword("");
+    setAddStaffMode(false);
+    Alert.alert(t("staffAdded", language));
+  };
+
+  const handleRemoveStaff = async (id: string) => {
+    haptic();
+    const updated = staffMembers.filter((s) => s.id !== id);
+    setStaffMembers(updated);
+    await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    Alert.alert(t("staffRemoved", language));
+  };
+
   const [formOrderType, setFormOrderType] = useState("clothes");
   const [formCustomerName, setFormCustomerName] = useState("");
   const [formProvince, setFormProvince] = useState("");
@@ -533,6 +665,159 @@ export default function LatestOrdersScreen() {
     />
   );
 
+  if (staffLoading) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }]}>
+        <MaterialCommunityIcons name="loading" size={40} color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <LinearGradient
+          colors={[colors.gradientStart, colors.gradientEnd]}
+          style={styles.loginHeader}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
+          <View style={[styles.loginHeaderInner, { paddingTop: topInset + 16 }]}>
+            <Pressable
+              onPress={() => {
+                haptic();
+                router.back();
+              }}
+              style={[styles.headerButton, { position: "absolute", left: 16, top: topInset + 16 }]}
+            >
+              <Ionicons
+                name={isAr ? "arrow-forward" : "arrow-back"}
+                size={24}
+                color={colors.textLight}
+              />
+            </Pressable>
+            <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.lockIconContainer}>
+              <View style={[styles.lockIconCircle, { backgroundColor: "rgba(255,255,255,0.15)" }]}>
+                <Ionicons name="lock-closed" size={36} color={colors.textLight} />
+              </View>
+            </Animated.View>
+            <Animated.Text
+              entering={FadeInDown.delay(200).springify()}
+              style={[styles.loginTitle, { color: colors.textLight }]}
+            >
+              {isFirstTime ? t("firstTimeSetup", language) : t("staffLogin", language)}
+            </Animated.Text>
+            <Animated.Text
+              entering={FadeInDown.delay(300).springify()}
+              style={[styles.loginSubtitle, { color: "rgba(255,255,255,0.8)" }]}
+            >
+              {t("restrictedMessage", language)}
+            </Animated.Text>
+          </View>
+        </LinearGradient>
+
+        <ScrollView
+          style={styles.loginFormScroll}
+          contentContainerStyle={[styles.loginFormContainer, { paddingBottom: bottomInset + 40 }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {isFirstTime ? (
+            <>
+              <Animated.View entering={FadeInUp.delay(400).springify()}>
+                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+                  {t("username", language)}
+                </Text>
+                <TextInput
+                  style={[styles.loginInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                  value={setupUsername}
+                  onChangeText={setSetupUsername}
+                  placeholderTextColor={colors.textSecondary}
+                  autoCapitalize="none"
+                />
+              </Animated.View>
+              <Animated.View entering={FadeInUp.delay(500).springify()}>
+                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+                  {t("email", language)}
+                </Text>
+                <TextInput
+                  style={[styles.loginInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                  value={setupEmail}
+                  onChangeText={setSetupEmail}
+                  placeholderTextColor={colors.textSecondary}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                />
+              </Animated.View>
+              <Animated.View entering={FadeInUp.delay(600).springify()}>
+                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+                  {t("password", language)}
+                </Text>
+                <TextInput
+                  style={[styles.loginInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                  value={setupPassword}
+                  onChangeText={setSetupPassword}
+                  secureTextEntry
+                  placeholderTextColor={colors.textSecondary}
+                />
+              </Animated.View>
+              {loginError ? (
+                <Animated.Text entering={FadeInUp.springify()} style={[styles.loginErrorText, { color: colors.error }]}>
+                  {loginError}
+                </Animated.Text>
+              ) : null}
+              <Animated.View entering={FadeInUp.delay(700).springify()}>
+                <Pressable onPress={handleCreateAdmin} style={[styles.loginButton, { backgroundColor: colors.primary }]}>
+                  <Text style={[styles.loginButtonText, { color: colors.textLight }]}>
+                    {t("createAdmin", language)}
+                  </Text>
+                </Pressable>
+              </Animated.View>
+            </>
+          ) : (
+            <>
+              <Animated.View entering={FadeInUp.delay(400).springify()}>
+                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+                  {t("username", language)} / {t("email", language)}
+                </Text>
+                <TextInput
+                  style={[styles.loginInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                  value={loginField}
+                  onChangeText={setLoginField}
+                  placeholderTextColor={colors.textSecondary}
+                  autoCapitalize="none"
+                />
+              </Animated.View>
+              <Animated.View entering={FadeInUp.delay(500).springify()}>
+                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+                  {t("password", language)}
+                </Text>
+                <TextInput
+                  style={[styles.loginInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                  value={loginPassword}
+                  onChangeText={setLoginPassword}
+                  secureTextEntry
+                  placeholderTextColor={colors.textSecondary}
+                />
+              </Animated.View>
+              {loginError ? (
+                <Animated.Text entering={FadeInUp.springify()} style={[styles.loginErrorText, { color: colors.error }]}>
+                  {loginError}
+                </Animated.Text>
+              ) : null}
+              <Animated.View entering={FadeInUp.delay(600).springify()}>
+                <Pressable onPress={handleLogin} style={[styles.loginButton, { backgroundColor: colors.primary }]}>
+                  <Text style={[styles.loginButtonText, { color: colors.textLight }]}>
+                    {t("login", language)}
+                  </Text>
+                </Pressable>
+              </Animated.View>
+            </>
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
@@ -550,35 +835,55 @@ export default function LatestOrdersScreen() {
             },
           ]}
         >
-          <Pressable
-            onPress={() => {
-              haptic();
-              router.back();
-            }}
-            style={styles.headerButton}
-          >
-            <Ionicons
-              name={isAr ? "arrow-forward" : "arrow-back"}
-              size={24}
-              color={colors.textLight}
-            />
-          </Pressable>
+          <View style={[styles.headerLeftGroup, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+            <Pressable
+              onPress={() => {
+                haptic();
+                router.back();
+              }}
+              style={styles.headerButton}
+            >
+              <Ionicons
+                name={isAr ? "arrow-forward" : "arrow-back"}
+                size={24}
+                color={colors.textLight}
+              />
+            </Pressable>
+          </View>
           <Text style={[styles.headerTitle, { color: colors.textLight }]}>
             {t("latestOrders", language)}
           </Text>
-          <Pressable
-            onPress={() => {
-              haptic();
-              setIsAdminView(!isAdminView);
-            }}
-            style={styles.headerButton}
-          >
-            <Ionicons
-              name={isAdminView ? "eye-outline" : "shield-outline"}
-              size={24}
-              color={colors.textLight}
-            />
-          </Pressable>
+          <View style={[styles.headerRightGroup, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+            {currentUser.isAdmin && (
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setStaffModalVisible(true);
+                }}
+                style={styles.headerButton}
+              >
+                <Ionicons name="settings-outline" size={22} color={colors.textLight} />
+              </Pressable>
+            )}
+            {currentUser.isAdmin && (
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setIsAdminView(!isAdminView);
+                }}
+                style={styles.headerButton}
+              >
+                <Ionicons
+                  name={isAdminView ? "eye-outline" : "shield-outline"}
+                  size={22}
+                  color={colors.textLight}
+                />
+              </Pressable>
+            )}
+            <Pressable onPress={handleLogout} style={styles.headerButton}>
+              <Ionicons name="log-out-outline" size={22} color={colors.textLight} />
+            </Pressable>
+          </View>
         </View>
       </LinearGradient>
 
@@ -1163,6 +1468,171 @@ export default function LatestOrdersScreen() {
           </ScrollView>
         </View>
       </Modal>
+
+      <Modal
+        visible={staffModalVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => {
+          setStaffModalVisible(false);
+          setAddStaffMode(false);
+        }}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <LinearGradient
+            colors={[colors.gradientStart, colors.gradientEnd]}
+            style={styles.modalHeader}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <View
+              style={[
+                styles.modalHeaderRow,
+                {
+                  paddingTop: topInset + 8,
+                  flexDirection: isAr ? "row-reverse" : "row",
+                },
+              ]}
+            >
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setStaffModalVisible(false);
+                  setAddStaffMode(false);
+                }}
+                style={styles.headerButton}
+              >
+                <Ionicons name="close" size={24} color={colors.textLight} />
+              </Pressable>
+              <Text style={[styles.headerTitle, { color: colors.textLight }]}>
+                {t("staffManagement", language)}
+              </Text>
+              <View style={{ width: 40 }} />
+            </View>
+          </LinearGradient>
+
+          <ScrollView
+            style={styles.formScroll}
+            contentContainerStyle={[styles.formContent, { paddingBottom: bottomInset + 40 }]}
+            showsVerticalScrollIndicator={false}
+          >
+            {staffMembers.map((staff) => (
+              <View
+                key={staff.id}
+                style={[
+                  styles.staffCard,
+                  { backgroundColor: colors.card, borderColor: colors.border, flexDirection: isAr ? "row-reverse" : "row" },
+                ]}
+              >
+                <View style={[styles.staffCardIcon, { backgroundColor: colors.primaryLight + "25" }]}>
+                  <Ionicons
+                    name={staff.isAdmin ? "shield-checkmark" : "person"}
+                    size={22}
+                    color={colors.primary}
+                  />
+                </View>
+                <View style={[styles.staffCardInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                  <Text style={[styles.staffCardName, { color: colors.text }]}>
+                    {staff.username}
+                  </Text>
+                  <Text style={[styles.staffCardEmail, { color: colors.textSecondary }]}>
+                    {staff.email}
+                  </Text>
+                </View>
+                {currentUser && staff.id !== currentUser.id && (
+                  <Pressable
+                    onPress={() => handleRemoveStaff(staff.id)}
+                    style={styles.staffRemoveBtn}
+                  >
+                    <Ionicons name="trash-outline" size={20} color={colors.error} />
+                  </Pressable>
+                )}
+              </View>
+            ))}
+
+            {staffMembers.length === 0 && (
+              <View style={styles.emptyState}>
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                  {t("noStaff", language)}
+                </Text>
+              </View>
+            )}
+
+            {addStaffMode ? (
+              <View style={[styles.addStaffForm, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+                  {t("username", language)}
+                </Text>
+                <TextInput
+                  style={[styles.loginInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                  value={newStaffUsername}
+                  onChangeText={setNewStaffUsername}
+                  placeholderTextColor={colors.textSecondary}
+                  autoCapitalize="none"
+                />
+                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left", marginTop: 12 }]}>
+                  {t("email", language)}
+                </Text>
+                <TextInput
+                  style={[styles.loginInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                  value={newStaffEmail}
+                  onChangeText={setNewStaffEmail}
+                  placeholderTextColor={colors.textSecondary}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                />
+                <Text style={[styles.loginFieldLabel, { color: colors.text, textAlign: isAr ? "right" : "left", marginTop: 12 }]}>
+                  {t("password", language)}
+                </Text>
+                <TextInput
+                  style={[styles.loginInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                  value={newStaffPassword}
+                  onChangeText={setNewStaffPassword}
+                  secureTextEntry
+                  placeholderTextColor={colors.textSecondary}
+                />
+                <View style={[styles.addStaffActions, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                  <Pressable
+                    onPress={() => {
+                      haptic();
+                      setAddStaffMode(false);
+                      setNewStaffUsername("");
+                      setNewStaffEmail("");
+                      setNewStaffPassword("");
+                    }}
+                    style={[styles.addStaffActionBtn, { backgroundColor: colors.border }]}
+                  >
+                    <Text style={[styles.addStaffActionText, { color: colors.text }]}>
+                      {t("cancel", language)}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleAddStaff}
+                    style={[styles.addStaffActionBtn, { backgroundColor: colors.primary }]}
+                  >
+                    <Text style={[styles.addStaffActionText, { color: colors.textLight }]}>
+                      {t("addStaff", language)}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setAddStaffMode(true);
+                }}
+                style={[styles.addStaffButton, { borderColor: colors.primary, backgroundColor: colors.primaryLight + "15" }]}
+              >
+                <Ionicons name="person-add-outline" size={20} color={colors.primary} />
+                <Text style={[styles.addProductButtonText, { color: colors.primary }]}>
+                  {t("addStaff", language)}
+                </Text>
+              </Pressable>
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1541,5 +2011,142 @@ const styles = StyleSheet.create({
   submitButtonText: {
     fontSize: 16,
     fontFamily: "Poppins_700Bold",
+  },
+  loginHeader: {
+    paddingBottom: 32,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  loginHeaderInner: {
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingBottom: 8,
+  },
+  lockIconContainer: {
+    marginBottom: 16,
+    marginTop: 12,
+  },
+  lockIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  loginTitle: {
+    fontSize: 22,
+    fontFamily: "Poppins_700Bold",
+    textAlign: "center",
+  },
+  loginSubtitle: {
+    fontSize: 14,
+    fontFamily: "Poppins_400Regular",
+    textAlign: "center",
+    marginTop: 6,
+  },
+  loginFormScroll: {
+    flex: 1,
+  },
+  loginFormContainer: {
+    paddingHorizontal: 24,
+    paddingTop: 28,
+  },
+  loginFieldLabel: {
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
+    marginBottom: 8,
+    marginTop: 4,
+  },
+  loginInput: {
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    fontSize: 15,
+    fontFamily: "Poppins_400Regular",
+    marginBottom: 16,
+  },
+  loginErrorText: {
+    fontSize: 13,
+    fontFamily: "Poppins_500Medium",
+    textAlign: "center",
+    marginBottom: 12,
+  },
+  loginButton: {
+    paddingVertical: 16,
+    borderRadius: 14,
+    alignItems: "center",
+    marginTop: 8,
+  },
+  loginButtonText: {
+    fontSize: 16,
+    fontFamily: "Poppins_700Bold",
+  },
+  headerLeftGroup: {
+    gap: 6,
+  },
+  headerRightGroup: {
+    gap: 6,
+  },
+  staffCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 10,
+    alignItems: "center",
+    gap: 12,
+  },
+  staffCardIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  staffCardInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  staffCardName: {
+    fontSize: 15,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  staffCardEmail: {
+    fontSize: 13,
+    fontFamily: "Poppins_400Regular",
+  },
+  staffRemoveBtn: {
+    padding: 8,
+  },
+  addStaffForm: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 16,
+    marginTop: 16,
+  },
+  addStaffActions: {
+    gap: 12,
+    marginTop: 16,
+  },
+  addStaffActionBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  addStaffActionText: {
+    fontSize: 15,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  addStaffButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderStyle: "dashed" as const,
+    gap: 8,
+    marginTop: 16,
   },
 });
