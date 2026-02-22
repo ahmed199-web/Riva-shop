@@ -25,6 +25,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
+import { useStories, StoryCategory } from "@/contexts/StoryContext";
 
 const { width } = Dimensions.get("window");
 const CARD_WIDTH = (width - 52) / 2;
@@ -369,7 +370,6 @@ export default function LatestOrdersScreen() {
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
   const [orders, setOrders] = useState<FullOrder[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [isAdminView, setIsAdminView] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const { language, isDark } = useAppSettings();
@@ -389,6 +389,14 @@ export default function LatestOrdersScreen() {
   const [addStaffMode, setAddStaffMode] = useState(false);
   const [newStaffUsername, setNewStaffUsername] = useState("");
   const [newStaffPassword, setNewStaffPassword] = useState("");
+  const [saleModalVisible, setSaleModalVisible] = useState(false);
+  const [saleImageUri, setSaleImageUri] = useState("");
+  const [saleType, setSaleType] = useState("clothes");
+  const [saleSize, setSaleSize] = useState("");
+  const [storyModalVisible, setStoryModalVisible] = useState(false);
+  const [storyImageUri, setStoryImageUri] = useState("");
+  const [storyCategory, setStoryCategory] = useState<StoryCategory>("womens_clothing");
+  const { addStory: addStoryFn } = useStories();
 
   const loadStaff = useCallback(async () => {
     try {
@@ -638,6 +646,80 @@ export default function LatestOrdersScreen() {
     setDeleteConfirmId(null);
   };
 
+  const STORY_CATEGORIES: { key: StoryCategory; icon: string; iconSet: "mci" | "ion"; labelKey: string }[] = [
+    { key: "womens_clothing", icon: "tshirt-crew-outline", iconSet: "mci", labelKey: "catWomensClothing" },
+    { key: "accessories", icon: "diamond-stone", iconSet: "mci", labelKey: "catAccessories" },
+    { key: "hijabs_hats", icon: "hat-fedora", iconSet: "mci", labelKey: "catHijabsHats" },
+    { key: "lingerie", icon: "hanger", iconSet: "mci", labelKey: "catLingerie" },
+    { key: "shoes", icon: "shoe-heel", iconSet: "mci", labelKey: "catShoes" },
+    { key: "makeup", icon: "brush", iconSet: "mci", labelKey: "catMakeup" },
+    { key: "public_post", icon: "earth-outline", iconSet: "ion", labelKey: "catPublicPost" },
+  ];
+
+  const pickSaleImage = async () => {
+    haptic();
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setSaleImageUri(result.assets[0].uri);
+    }
+  };
+
+  const submitDirectSale = async () => {
+    haptic();
+    if (!saleImageUri) {
+      Alert.alert(t("fillRequired", language));
+      return;
+    }
+    const saleItem = {
+      id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+      imageUri: saleImageUri,
+      title: t(saleType as any, language),
+      price: isAr ? `القياس: ${saleSize}` : `Size: ${saleSize}`,
+    };
+    try {
+      const stored = await AsyncStorage.getItem("riva_direct_sales");
+      const existing = stored ? JSON.parse(stored) : [];
+      const updated = [saleItem, ...existing];
+      await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(updated));
+    } catch {}
+    setSaleModalVisible(false);
+    setSaleImageUri("");
+    setSaleType("clothes");
+    setSaleSize("");
+    Alert.alert(t("saleAdded", language));
+  };
+
+  const pickStoryImage = async () => {
+    haptic();
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [9, 16],
+      quality: 0.7,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setStoryImageUri(result.assets[0].uri);
+    }
+  };
+
+  const submitStory = async () => {
+    haptic();
+    if (!storyImageUri) {
+      Alert.alert(t("fillRequired", language));
+      return;
+    }
+    await addStoryFn(storyImageUri, storyCategory);
+    setStoryModalVisible(false);
+    setStoryImageUri("");
+    setStoryCategory("womens_clothing");
+    Alert.alert(t("storyPublished", language));
+  };
+
   const renderAdminItem = ({
     item,
     index,
@@ -856,21 +938,6 @@ export default function LatestOrdersScreen() {
                 <Ionicons name="settings-outline" size={22} color={colors.textLight} />
               </Pressable>
             )}
-            {false && currentUser.isAdmin && (
-              <Pressable
-                onPress={() => {
-                  haptic();
-                  setIsAdminView(!isAdminView);
-                }}
-                style={styles.headerButton}
-              >
-                <Ionicons
-                  name={isAdminView ? "eye-outline" : "shield-outline"}
-                  size={22}
-                  color={colors.textLight}
-                />
-              </Pressable>
-            )}
             <Pressable onPress={handleLogout} style={styles.headerButton}>
               <Ionicons name="log-out-outline" size={22} color={colors.textLight} />
             </Pressable>
@@ -878,91 +945,118 @@ export default function LatestOrdersScreen() {
         </View>
       </LinearGradient>
 
-      {isAdminView && (
-        <Pressable
-          onPress={openModal}
-          style={[styles.addOrderButton, { backgroundColor: colors.primary }]}
-        >
-          <Ionicons name="add-circle-outline" size={20} color={colors.textLight} />
-          <Text style={[styles.addOrderButtonText, { color: colors.textLight }]}>
-            {t("addNewOrder", language)}
-          </Text>
-        </Pressable>
-      )}
+      <FlatList
+        data={orders}
+        renderItem={renderAdminItem}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: bottomInset + 20 },
+        ]}
+        scrollEnabled={true}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.dashboardSection}>
+            <Text style={[styles.dashboardTitle, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+              {t("controlPanel", language)}
+            </Text>
 
-      {isAdminView ? (
-        <FlatList
-          data={orders}
-          renderItem={renderAdminItem}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={[
-            styles.listContent,
-            { paddingBottom: bottomInset + 20 },
-          ]}
-          scrollEnabled={orders.length > 0}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.primary}
-            />
-          }
-          ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <MaterialCommunityIcons
-                name="inbox-outline"
-                size={64}
-                color={colors.primaryLight}
-              />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                {t("noItems", language)}
-              </Text>
-              <Text
-                style={[styles.emptyText, { color: colors.textSecondary }]}
+            <Animated.View entering={FadeInDown.delay(100).springify()}>
+              <Pressable
+                onPress={openModal}
+                style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
               >
-                {t("addFirstItem", language)}
-              </Text>
-            </View>
-          }
-        />
-      ) : (
-        <FlatList
-          data={orders}
-          renderItem={renderCustomerItem}
-          keyExtractor={(item) => item.id}
-          numColumns={2}
-          contentContainerStyle={[
-            styles.listContent,
-            { paddingBottom: bottomInset + 20 },
-          ]}
-          columnWrapperStyle={styles.row}
-          scrollEnabled={orders.length > 0}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.primary}
-            />
-          }
-          ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <MaterialCommunityIcons
-                name="inbox-outline"
-                size={64}
-                color={colors.primaryLight}
-              />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                {t("noItems", language)}
-              </Text>
-              <Text
-                style={[styles.emptyText, { color: colors.textSecondary }]}
+                <View style={[styles.dashboardCardIcon, { backgroundColor: colors.primaryLight + "25" }]}>
+                  <Ionicons name="receipt-outline" size={28} color={colors.primary} />
+                </View>
+                <View style={[styles.dashboardCardContent, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                  <Text style={[styles.dashboardCardTitle, { color: colors.text }]}>
+                    {t("addNewOrderSection", language)}
+                  </Text>
+                  <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
+                    {t("addOrderDesc", language)}
+                  </Text>
+                </View>
+                <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
+              </Pressable>
+            </Animated.View>
+
+            <Animated.View entering={FadeInDown.delay(200).springify()}>
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setSaleImageUri("");
+                  setSaleType("clothes");
+                  setSaleSize("");
+                  setSaleModalVisible(true);
+                }}
+                style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
               >
-                {t("addFirstItem", language)}
-              </Text>
-            </View>
-          }
-        />
-      )}
+                <View style={[styles.dashboardCardIcon, { backgroundColor: colors.success + "25" }]}>
+                  <Ionicons name="storefront-outline" size={28} color={colors.success} />
+                </View>
+                <View style={[styles.dashboardCardContent, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                  <Text style={[styles.dashboardCardTitle, { color: colors.text }]}>
+                    {t("addDirectSale", language)}
+                  </Text>
+                  <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
+                    {t("addDirectSaleDesc", language)}
+                  </Text>
+                </View>
+                <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
+              </Pressable>
+            </Animated.View>
+
+            <Animated.View entering={FadeInDown.delay(300).springify()}>
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setStoryImageUri("");
+                  setStoryCategory("womens_clothing");
+                  setStoryModalVisible(true);
+                }}
+                style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
+              >
+                <View style={[styles.dashboardCardIcon, { backgroundColor: colors.info + "25" }]}>
+                  <Ionicons name="camera-outline" size={28} color={colors.info} />
+                </View>
+                <View style={[styles.dashboardCardContent, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                  <Text style={[styles.dashboardCardTitle, { color: colors.text }]}>
+                    {t("addStorySection", language)}
+                  </Text>
+                  <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
+                    {t("addStoryDesc", language)}
+                  </Text>
+                </View>
+                <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
+              </Pressable>
+            </Animated.View>
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <MaterialCommunityIcons
+              name="inbox-outline"
+              size={64}
+              color={colors.primaryLight}
+            />
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              {t("noItems", language)}
+            </Text>
+            <Text
+              style={[styles.emptyText, { color: colors.textSecondary }]}
+            >
+              {t("addFirstItem", language)}
+            </Text>
+          </View>
+        }
+      />
 
       <Modal
         visible={deleteConfirmId !== null}
@@ -1612,6 +1706,246 @@ export default function LatestOrdersScreen() {
           </ScrollView>
         </View>
       </Modal>
+
+      <Modal
+        visible={saleModalVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setSaleModalVisible(false)}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <LinearGradient
+            colors={[colors.gradientStart, colors.gradientEnd]}
+            style={styles.modalHeader}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <View
+              style={[
+                styles.modalHeaderRow,
+                {
+                  paddingTop: topInset + 8,
+                  flexDirection: isAr ? "row-reverse" : "row",
+                },
+              ]}
+            >
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setSaleModalVisible(false);
+                }}
+                style={styles.headerButton}
+              >
+                <Ionicons name="close" size={24} color={colors.textLight} />
+              </Pressable>
+              <Text style={[styles.headerTitle, { color: colors.textLight }]}>
+                {t("addDirectSale", language)}
+              </Text>
+              <View style={{ width: 40 }} />
+            </View>
+          </LinearGradient>
+
+          <ScrollView
+            style={styles.formScroll}
+            contentContainerStyle={[styles.formContent, { paddingBottom: bottomInset + 40 }]}
+            showsVerticalScrollIndicator={false}
+          >
+            <Pressable
+              onPress={pickSaleImage}
+              style={[styles.imagePickerButton, { borderColor: colors.primary, backgroundColor: colors.primaryLight + "15" }]}
+            >
+              {saleImageUri ? (
+                <Image source={{ uri: saleImageUri }} style={styles.pickedImage} contentFit="cover" />
+              ) : (
+                <View style={styles.imagePickerPlaceholder}>
+                  <Ionicons name="image-outline" size={40} color={colors.primary} />
+                  <Text style={[styles.imagePickerText, { color: colors.primary }]}>
+                    {t("addImage", language)}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+
+            <Text style={[styles.formLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+              {t("saleType", language)}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.categoryContainer}
+            >
+              {ORDER_CATEGORIES.map((cat) => (
+                <Pressable
+                  key={cat.key}
+                  onPress={() => {
+                    haptic();
+                    setSaleType(cat.key);
+                  }}
+                  style={[
+                    styles.categoryPill,
+                    {
+                      backgroundColor: saleType === cat.key ? colors.primary : colors.card,
+                      borderColor: saleType === cat.key ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name={cat.icon}
+                    size={18}
+                    color={saleType === cat.key ? colors.textLight : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.categoryPillText,
+                      { color: saleType === cat.key ? colors.textLight : colors.textSecondary },
+                    ]}
+                  >
+                    {t(cat.key as any, language)}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Text style={[styles.formLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+              {t("size", language)}
+            </Text>
+            <TextInput
+              style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+              value={saleSize}
+              onChangeText={setSaleSize}
+              placeholderTextColor={colors.textSecondary}
+            />
+
+            <Pressable
+              onPress={submitDirectSale}
+              style={[styles.submitButton, { backgroundColor: colors.primary }]}
+            >
+              <Text style={[styles.submitButtonText, { color: colors.textLight }]}>
+                {t("addDirectSale", language)}
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={storyModalVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setStoryModalVisible(false)}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <LinearGradient
+            colors={[colors.gradientStart, colors.gradientEnd]}
+            style={styles.modalHeader}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <View
+              style={[
+                styles.modalHeaderRow,
+                {
+                  paddingTop: topInset + 8,
+                  flexDirection: isAr ? "row-reverse" : "row",
+                },
+              ]}
+            >
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setStoryModalVisible(false);
+                }}
+                style={styles.headerButton}
+              >
+                <Ionicons name="close" size={24} color={colors.textLight} />
+              </Pressable>
+              <Text style={[styles.headerTitle, { color: colors.textLight }]}>
+                {t("addStorySection", language)}
+              </Text>
+              <View style={{ width: 40 }} />
+            </View>
+          </LinearGradient>
+
+          <ScrollView
+            style={styles.formScroll}
+            contentContainerStyle={[styles.formContent, { paddingBottom: bottomInset + 40 }]}
+            showsVerticalScrollIndicator={false}
+          >
+            <Pressable
+              onPress={pickStoryImage}
+              style={[styles.imagePickerButton, { borderColor: colors.primary, backgroundColor: colors.primaryLight + "15" }]}
+            >
+              {storyImageUri ? (
+                <Image source={{ uri: storyImageUri }} style={styles.pickedImage} contentFit="cover" />
+              ) : (
+                <View style={styles.imagePickerPlaceholder}>
+                  <Ionicons name="camera-outline" size={40} color={colors.primary} />
+                  <Text style={[styles.imagePickerText, { color: colors.primary }]}>
+                    {t("addImage", language)}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+
+            <Text style={[styles.formLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+              {t("selectCategory", language)}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.categoryContainer}
+            >
+              {STORY_CATEGORIES.map((cat) => (
+                <Pressable
+                  key={cat.key}
+                  onPress={() => {
+                    haptic();
+                    setStoryCategory(cat.key);
+                  }}
+                  style={[
+                    styles.categoryPill,
+                    {
+                      backgroundColor: storyCategory === cat.key ? colors.primary : colors.card,
+                      borderColor: storyCategory === cat.key ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  {cat.iconSet === "mci" ? (
+                    <MaterialCommunityIcons
+                      name={cat.icon as any}
+                      size={18}
+                      color={storyCategory === cat.key ? colors.textLight : colors.textSecondary}
+                    />
+                  ) : (
+                    <Ionicons
+                      name={cat.icon as any}
+                      size={18}
+                      color={storyCategory === cat.key ? colors.textLight : colors.textSecondary}
+                    />
+                  )}
+                  <Text
+                    style={[
+                      styles.categoryPillText,
+                      { color: storyCategory === cat.key ? colors.textLight : colors.textSecondary },
+                    ]}
+                  >
+                    {t(cat.labelKey as any, language)}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Pressable
+              onPress={submitStory}
+              style={[styles.submitButton, { backgroundColor: colors.primary }]}
+            >
+              <Text style={[styles.submitButtonText, { color: colors.textLight }]}>
+                {t("addStorySection", language)}
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -2127,5 +2461,66 @@ const styles = StyleSheet.create({
     borderStyle: "dashed" as const,
     gap: 8,
     marginTop: 16,
+  },
+  dashboardSection: {
+    marginBottom: 20,
+    gap: 12,
+  },
+  dashboardTitle: {
+    fontSize: 18,
+    fontFamily: "Poppins_700Bold",
+    marginBottom: 4,
+  },
+  dashboardCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    alignItems: "center",
+    gap: 14,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  dashboardCardIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dashboardCardContent: {
+    flex: 1,
+    gap: 2,
+  },
+  dashboardCardTitle: {
+    fontSize: 15,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  dashboardCardDesc: {
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
+  },
+  imagePickerButton: {
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderStyle: "dashed" as const,
+    overflow: "hidden",
+    marginBottom: 12,
+  },
+  pickedImage: {
+    width: "100%",
+    height: 200,
+    borderRadius: 14,
+  },
+  imagePickerPlaceholder: {
+    height: 200,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  imagePickerText: {
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
   },
 });

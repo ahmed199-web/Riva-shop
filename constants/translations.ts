@@ -120,6 +120,16 @@ const translations = {
   firstTimeSetup: { ar: "إعداد حساب المسؤول", en: "Admin Account Setup" },
   createAdmin: { ar: "إنشاء حساب المسؤول", en: "Create Admin Account" },
   manageStaff: { ar: "إدارة الموظفين", en: "Manage Staff" },
+  addNewOrderSection: { ar: "إضافة طلب جديد", en: "Add New Order" },
+  addDirectSale: { ar: "إضافة بيع مباشر", en: "Add Direct Sale" },
+  addStorySection: { ar: "إضافة ستوري", en: "Add Story" },
+  addDirectSaleDesc: { ar: "أضف منتج للبيع المباشر", en: "Add product for direct sale" },
+  addStoryDesc: { ar: "انشر ستوري في الواجهة الرئيسية", en: "Publish story to home screen" },
+  addOrderDesc: { ar: "سجل طلب جديد للزبون", en: "Register a new customer order" },
+  saleType: { ar: "نوع البضاعة", en: "Product Type" },
+  saleAdded: { ar: "تم إضافة البيع المباشر بنجاح", en: "Direct sale added successfully" },
+  storyPublished: { ar: "تم نشر الستوري بنجاح", en: "Story published successfully" },
+  controlPanel: { ar: "لوحة التحكم", en: "Control Panel" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {

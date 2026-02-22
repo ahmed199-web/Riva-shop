@@ -134,9 +134,7 @@ export default function DirectSalesScreen() {
             <Ionicons name="arrow-back" size={24} color={colors.textLight} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("directSales", language)}</Text>
-          <Pressable onPress={addItem} style={styles.addButton}>
-            <Ionicons name="add" size={24} color={colors.textLight} />
-          </Pressable>
+          <View style={{ width: 40 }} />
         </View>
       </LinearGradient>
 

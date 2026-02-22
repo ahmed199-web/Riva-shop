@@ -146,9 +146,6 @@ function StoryRing({ hasStories, onPress, onAddStory, isDark }: { hasStories: bo
         </View>
       </Pressable>
 
-      <Pressable onPress={onAddStory} style={styles.addStoryBtn}>
-        <Ionicons name="add-circle" size={26} color="#D4A0E8" />
-      </Pressable>
     </View>
   );
 }
