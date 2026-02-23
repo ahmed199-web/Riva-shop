@@ -993,7 +993,13 @@ export default function LatestOrdersScreen() {
       quality: 0.7,
     });
     if (!result.canceled && result.assets[0]) {
-      setStoryImageUri(result.assets[0].uri);
+      const uri = result.assets[0].uri;
+      setStoryImageUri(uri);
+      await addStoryFn(uri, storyCategory);
+      setStoryModalVisible(false);
+      setStoryImageUri("");
+      setStoryCategory("womens_clothing");
+      Alert.alert(t("storyPublished", language));
     }
   };
 
@@ -2724,14 +2730,6 @@ export default function LatestOrdersScreen() {
               ))}
             </ScrollView>
 
-            <Pressable
-              onPress={submitStory}
-              style={[styles.submitButton, { backgroundColor: colors.primary }]}
-            >
-              <Text style={[styles.submitButtonText, { color: colors.textLight }]}>
-                {t("addStorySection", language)}
-              </Text>
-            </Pressable>
           </ScrollView>
         </View>
       </Modal>
