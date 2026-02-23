@@ -88,6 +88,8 @@ interface FullOrder {
   trackingNumber?: string;
   status?: "pending" | "received" | "cancelled";
   receivedItemCount?: number;
+  isReplacement?: boolean;
+  replacedItemCount?: number;
 }
 
 const ORDER_CATEGORIES = [
@@ -182,6 +184,14 @@ function AdminOrderCard({
             <Text style={[styles.orderNumberBadge, { color: colors.primary }]}>
               #{String(item.orderNumber || 0).padStart(3, "0")}
             </Text>
+            {item.isReplacement && (
+              <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: colors.warning + "20", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, gap: 4 }}>
+                <Ionicons name="swap-horizontal" size={12} color={colors.warning} />
+                <Text style={{ fontSize: 10, fontFamily: "Poppins_600SemiBold", color: colors.warning }}>
+                  {t("replacementOrder", language)} ({item.replacedItemCount} {t("replacedItems", language)})
+                </Text>
+              </View>
+            )}
             <Pressable
               onPress={() => {
                 haptic();
@@ -343,24 +353,24 @@ function AdminOrderCard({
 
         {(item.estimatedDeliveryMin && item.estimatedDeliveryMax) ? (
           <View style={[styles.deliveryDateBox, { backgroundColor: colors.info + "12", borderColor: colors.info + "30" }]}>
-            <View style={[styles.deliveryDateRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-              <Text style={[styles.deliveryDateValue, { color: colors.info }]}>
-                {item.estimatedDeliveryMin} - {item.estimatedDeliveryMax}
-              </Text>
+            <View style={[styles.deliveryDateRow, { flexDirection: "row" }]}>
+              <Ionicons name="calendar-outline" size={18} color={colors.info} />
               <Text style={[styles.deliveryDateLabel, { color: colors.info }]}>
                 {t("estimatedDelivery", language)}
               </Text>
-              <Ionicons name="calendar-outline" size={18} color={colors.info} />
+              <Text style={[styles.deliveryDateValue, { color: colors.info }]}>
+                {isAr ? "من" : "from"} {item.estimatedDeliveryMin} {isAr ? "الى" : "to"} {item.estimatedDeliveryMax}
+              </Text>
             </View>
-            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25" }]}>
+            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row" }]}>
               <Ionicons name="information-circle-outline" size={15} color={colors.warning} />
-              <Text style={[styles.autoNoteInlineText, { color: colors.warning, textAlign: isAr ? "right" : "left" }]}>
+              <Text style={[styles.autoNoteInlineText, { color: colors.warning, textAlign: "left" }]}>
                 {t("autoNote", language)}
               </Text>
             </View>
           </View>
         ) : (
-          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30" }]}>
+          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30", flexDirection: "row" }]}>
             <Ionicons name="information-circle-outline" size={16} color={colors.warning} />
             <Text style={[styles.autoNoteText, { color: colors.warning }]}>
               {t("autoNote", language)}
@@ -456,8 +466,8 @@ function AdminOrderCard({
           </View>
         </View>
 
-        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border }]}>
-          <Ionicons name="pin-outline" size={16} color={colors.primary} />
+        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row" }]}>
+          <Ionicons name="pin-outline" size={18} color={colors.primary} />
           <Text style={[styles.pinDateLabel, { color: colors.textSecondary }]}>{t("pinDate", language)}</Text>
           <Text style={[styles.pinDateValue, { color: colors.primary }]}>{item.date}</Text>
         </View>
@@ -619,6 +629,7 @@ export default function LatestOrdersScreen() {
   const [replaceOrder, setReplaceOrder] = useState<FullOrder | null>(null);
   const [selectedReplaceItems, setSelectedReplaceItems] = useState<string[]>([]);
   const [newReplaceProducts, setNewReplaceProducts] = useState<ProductItem[]>([]);
+  const [replaceDeliveryFee, setReplaceDeliveryFee] = useState(5000);
   const [receivedItemCount, setReceivedItemCount] = useState(0);
   const [cancelDirectSaleVisible, setCancelDirectSaleVisible] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState<FullOrder | null>(null);
@@ -780,7 +791,20 @@ export default function LatestOrdersScreen() {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
-        setOrders(JSON.parse(stored));
+        const allOrders: FullOrder[] = JSON.parse(stored);
+        const now = Date.now();
+        const DAY_100 = 100 * 24 * 60 * 60 * 1000;
+        const filtered = allOrders.filter(o => {
+          if (!o.date) return true;
+          const parts = o.date.split("/");
+          if (parts.length < 3) return true;
+          const orderDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])).getTime();
+          return (now - orderDate) < DAY_100;
+        });
+        if (filtered.length < allOrders.length) {
+          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+        }
+        setOrders(filtered);
       }
     } catch (e) {
       console.error("Failed to load orders", e);
@@ -987,7 +1011,6 @@ export default function LatestOrdersScreen() {
 
     setModalVisible(false);
     resetForm();
-    setSavedOrder(newOrder);
     Alert.alert(t("orderAdded", language));
   };
 
@@ -1148,7 +1171,32 @@ export default function LatestOrdersScreen() {
     const imageUris = order.products.map(p => p.imageUri).filter(Boolean);
     if (imageUris.length === 0) return;
     try {
-      await Share.share({ message: imageUris.join("\n") });
+      if (Platform.OS === "web") {
+        for (const uri of imageUris) {
+          const link = document.createElement("a");
+          link.href = uri;
+          link.download = `product_${Date.now()}.jpg`;
+          link.click();
+        }
+        return;
+      }
+      const { status } = await MediaLibrary.requestPermissionsAsync();
+      if (status === "granted") {
+        let saved = 0;
+        for (const uri of imageUris) {
+          try {
+            await MediaLibrary.saveToLibraryAsync(uri);
+            saved++;
+          } catch {}
+        }
+        Alert.alert(language === "ar" ? `تم حفظ ${saved} صورة` : `${saved} images saved`);
+      } else {
+        for (const uri of imageUris) {
+          try {
+            await Sharing.shareAsync(uri);
+          } catch {}
+        }
+      }
     } catch {}
   };
 
@@ -1257,6 +1305,7 @@ export default function LatestOrdersScreen() {
     setReplaceOrder(order);
     setSelectedReplaceItems([]);
     setNewReplaceProducts([]);
+    setReplaceDeliveryFee(5000);
     setActionsMenuVisible(false);
     setReplaceModalVisible(true);
   };
@@ -1318,13 +1367,15 @@ export default function LatestOrdersScreen() {
       products: newReplaceProducts,
       totalCost: newTotal,
       totalItems: newReplaceProducts.reduce((sum, p) => sum + p.quantity, 0),
-      deliveryFee: replaceOrder.deliveryFee,
+      deliveryFee: replaceDeliveryFee,
       accountPlatform: replaceOrder.accountPlatform,
       accountScreenshot: replaceOrder.accountScreenshot,
       date: dateStr,
       estimatedDeliveryMin: minStr,
       estimatedDeliveryMax: maxStr,
       status: "pending",
+      isReplacement: true,
+      replacedItemCount: selectedReplaceItems.length,
     };
 
     const updatedOrders = [replacementOrder, ...orders];
@@ -3397,6 +3448,20 @@ export default function LatestOrdersScreen() {
                   </View>
                 )}
 
+                {newReplaceProducts.length > 0 && (
+                  <View style={{ marginBottom: 12 }}>
+                    <Text style={{ fontSize: 14, fontFamily: "Poppins_600SemiBold", color: colors.textSecondary, textAlign: isAr ? "right" : "left" }}>
+                      {t("deliveryFee", language)}
+                    </Text>
+                    <TextInput
+                      style={[styles.replaceInput, { color: colors.text, borderColor: colors.border, marginTop: 4 }]}
+                      keyboardType="numeric"
+                      value={String(replaceDeliveryFee)}
+                      onChangeText={(v) => setReplaceDeliveryFee(Number(v) || 0)}
+                    />
+                  </View>
+                )}
+
                 {selectedReplaceItems.length > 0 && newReplaceProducts.length > 0 && (
                   <View style={[styles.receivedSummaryBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, marginBottom: 16 }]}>
                     <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
@@ -3409,6 +3474,12 @@ export default function LatestOrdersScreen() {
                       <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("newPrice", language)}:</Text>
                       <Text style={[styles.summaryTotalValue, { color: colors.success }]}>
                         {newReplaceProducts.reduce((sum, p) => sum + (p.price * p.quantity), 0)}
+                      </Text>
+                    </View>
+                    <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                      <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("deliveryFee", language)}:</Text>
+                      <Text style={[styles.summaryTotalValue, { color: colors.textSecondary }]}>
+                        {replaceDeliveryFee}
                       </Text>
                     </View>
                     <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
@@ -3478,6 +3549,32 @@ export default function LatestOrdersScreen() {
                   {orders.filter(o => o.status === "received").reduce((sum, o) => sum + o.totalItems, 0) * 500} {t("dinar", language)}
                 </Text>
               </View>
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  Alert.alert(
+                    t("resetAccounting", language),
+                    t("resetAccountingConfirm", language),
+                    [
+                      { text: t("cancel", language), style: "cancel" },
+                      {
+                        text: t("yes", language),
+                        style: "destructive",
+                        onPress: async () => {
+                          const reset = orders.map(o => ({ ...o, status: "pending" as const, receivedItemCount: undefined }));
+                          setOrders(reset);
+                          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(reset));
+                          Alert.alert(t("accountingReset", language));
+                        },
+                      },
+                    ]
+                  );
+                }}
+                style={[styles.statusOptionBtn, { backgroundColor: colors.error + "12", borderColor: colors.error + "30", marginBottom: 16 }]}
+              >
+                <Ionicons name="refresh-outline" size={22} color={colors.error} />
+                <Text style={[styles.statusOptionText, { color: colors.error, fontSize: 14 }]}>{t("resetAccounting", language)}</Text>
+              </Pressable>
 
               {ORDER_CATEGORIES.map((cat) => {
                 const catOrders = orders.filter(o => o.orderType === cat.key);
@@ -4526,7 +4623,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   pinDateBox: {
-    flexDirection: "row",
     alignItems: "center",
     marginHorizontal: 14,
     marginBottom: 10,
@@ -4537,8 +4633,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pinDateLabel: {
-    fontSize: 12,
-    fontFamily: "Poppins_500Medium",
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
   },
   pinDateValue: {
     fontSize: 14,
@@ -4578,12 +4674,14 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   replaceInput: {
-    height: 36,
+    height: 40,
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 10,
-    fontSize: 13,
-    fontFamily: "Poppins_400Regular",
+    paddingVertical: 0,
+    fontSize: 14,
+    fontFamily: "Poppins_500Medium",
+    textAlignVertical: "center",
   },
   sizeChip: {
     paddingHorizontal: 10,

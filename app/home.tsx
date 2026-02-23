@@ -163,7 +163,6 @@ interface ReservedProduct {
 }
 
 const RESERVED_KEY = "riva_reserved_products";
-const RESERVED_CARD_SIZE = 110;
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -180,7 +179,22 @@ export default function HomeScreen() {
   const loadReserved = useCallback(async () => {
     try {
       const stored = await AsyncStorage.getItem(RESERVED_KEY);
-      if (stored) setReservedProducts(JSON.parse(stored));
+      if (stored) {
+        const all: ReservedProduct[] = JSON.parse(stored);
+        const now = Date.now();
+        const DAY_360 = 360 * 24 * 60 * 60 * 1000;
+        const filtered = all.filter(item => {
+          if (!item.date) return true;
+          const parts = item.date.split("/");
+          if (parts.length < 3) return true;
+          const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])).getTime();
+          return (now - d) < DAY_360;
+        });
+        if (filtered.length < all.length) {
+          await AsyncStorage.setItem(RESERVED_KEY, JSON.stringify(filtered));
+        }
+        setReservedProducts(filtered);
+      }
     } catch {}
   }, []);
 
@@ -212,6 +226,13 @@ export default function HomeScreen() {
       subtitle: t("directSubtitle", language),
       route: "/direct-sales" as const,
       bg: menuBgDirect,
+    },
+    {
+      icon: <Ionicons name="bookmark-outline" size={26} color="#D4A0E8" />,
+      label: t("latestReservations", language),
+      subtitle: reservedProducts.length > 0 ? `${reservedProducts.length} ${isRTL ? "منتج محجوز" : "reserved items"}` : (isRTL ? "لا توجد حجوزات" : "No reservations"),
+      route: "/reservations" as const,
+      bg: reservedBg,
     },
     {
       icon: <Ionicons name="chatbubbles-outline" size={26} color="#D4A0E8" />,
@@ -284,66 +305,8 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {reservedProducts.length > 0 && (
-          <Animated.View entering={FadeInDown.delay(600).springify()}>
-            <View style={styles.reservedSection}>
-              <View style={styles.reservedHeaderWrapper}>
-                <Image source={reservedBg} style={styles.reservedBgImage} contentFit="cover" />
-                <LinearGradient
-                  colors={["rgba(5,14,60,0.75)", "rgba(88,28,135,0.85)"]}
-                  style={styles.reservedBgOverlay}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                />
-                <View style={[styles.reservedHeaderContent, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-                  <View style={styles.reservedIconBox}>
-                    <Ionicons name="sparkles" size={22} color="#FDE68A" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.reservedTitle, { textAlign: isRTL ? "right" : "left" }]}>
-                      {t("latestReserved", language)}
-                    </Text>
-                    <Text style={[styles.reservedSubtitle, { textAlign: isRTL ? "right" : "left" }]}>
-                      {reservedProducts.length} {isRTL ? "منتج محجوز" : "reserved items"}
-                    </Text>
-                  </View>
-                </View>
-              </View>
 
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.reservedScroll}
-                style={{ backgroundColor: colors.card }}
-              >
-                {reservedProducts.slice(0, 20).map((item, index) => (
-                  <Animated.View key={item.id} entering={FadeInDown.delay(700 + index * 50).springify()}>
-                    <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
-                      <View style={[styles.reservedCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                        <Image source={{ uri: item.imageUri }} style={styles.reservedCardImage} contentFit="cover" />
-                        <LinearGradient
-                          colors={["transparent", "rgba(0,0,0,0.7)"]}
-                          style={styles.reservedCardGradient}
-                          start={{ x: 0, y: 0.4 }}
-                          end={{ x: 0, y: 1 }}
-                        />
-                        <View style={styles.reservedCardInfo}>
-                          {item.size ? (
-                            <Text style={styles.reservedCardSize} numberOfLines={1}>{item.size}</Text>
-                          ) : null}
-                          <Text style={styles.reservedCardOrder}>#{String(item.orderNumber || 0).padStart(3, "0")}</Text>
-                        </View>
-                        <View style={styles.reservedCardBadge}>
-                          <Ionicons name="bookmark" size={10} color="#FDE68A" />
-                        </View>
-                      </View>
-                    </Pressable>
-                  </Animated.View>
-                ))}
-              </ScrollView>
-            </View>
-          </Animated.View>
-        )}
+
       </ScrollView>
 
       <Modal visible={!!zoomImageUri} transparent animationType="fade" onRequestClose={() => setZoomImageUri(null)}>
@@ -529,102 +492,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.55)",
     borderRadius: 16,
   },
-  reservedSection: {
-    marginTop: 24,
-    marginHorizontal: 20,
-    borderRadius: 20,
-    overflow: "hidden",
-  },
-  reservedHeaderWrapper: {
-    height: 90,
-    overflow: "hidden",
-  },
-  reservedBgImage: {
-    ...StyleSheet.absoluteFillObject,
-    width: "100%",
-    height: "100%",
-  },
-  reservedBgOverlay: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  reservedHeaderContent: {
-    flex: 1,
-    alignItems: "center",
-    paddingHorizontal: 18,
-    gap: 14,
-  },
-  reservedIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(253,232,138,0.25)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  reservedTitle: {
-    fontSize: 16,
-    fontFamily: "Poppins_700Bold",
-    color: "#FFFFFF",
-  },
-  reservedSubtitle: {
-    fontSize: 12,
-    fontFamily: "Poppins_400Regular",
-    color: "rgba(255,255,255,0.7)",
-    marginTop: 2,
-  },
-  reservedScroll: {
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    gap: 10,
-  },
-  reservedCard: {
-    width: RESERVED_CARD_SIZE,
-    height: RESERVED_CARD_SIZE + 30,
-    borderRadius: 14,
-    overflow: "hidden",
-    borderWidth: 1,
-  },
-  reservedCardImage: {
-    width: "100%",
-    height: "100%",
-  },
-  reservedCardGradient: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "60%",
-  },
-  reservedCardInfo: {
-    position: "absolute",
-    bottom: 6,
-    left: 6,
-    right: 6,
-    gap: 2,
-  },
-  reservedCardSize: {
-    fontSize: 11,
-    fontFamily: "Poppins_600SemiBold",
-    color: "#FFFFFF",
-  },
-  reservedCardOrder: {
-    fontSize: 10,
-    fontFamily: "Poppins_500Medium",
-    color: "rgba(255,255,255,0.75)",
-  },
-  reservedCardBadge: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: "rgba(88,28,135,0.8)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+
+
   zoomOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.9)",
