@@ -806,7 +806,7 @@ export default function LatestOrdersScreen() {
 
   const submitOrder = async () => {
     haptic();
-    if (!formCustomerName.trim() || !formProvince.trim() || !formArea.trim() || !formPhone1.trim()) {
+    if (!formCustomerName.trim() || !formProvince.trim() || !formArea.trim() || !formPhone1.trim() || !formAccountScreenshot) {
       Alert.alert(t("fillRequired", language));
       return;
     }
@@ -2249,7 +2249,7 @@ export default function LatestOrdersScreen() {
                 { color: colors.text, textAlign: isAr ? "right" : "left" },
               ]}
             >
-              {t("accountScreenshot", language)} ({t("optional", language)})
+              {t("accountScreenshot", language)} ({t("required", language)})
             </Text>
             <Text
               style={[
