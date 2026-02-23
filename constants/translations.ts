@@ -152,6 +152,23 @@ const translations = {
   pinnedOrdersDesc: { ar: "عرض جميع الطلبات المثبتة", en: "View all pinned orders" },
   searchOrders: { ar: "بحث في الطلبات...", en: "Search orders..." },
   copied: { ar: "تم النسخ", en: "Copied" },
+  autoNote: { ar: "في حال اختلاف الطلب او القياس يرجى مراسلتنا لغرض تبديله وعدم الترجيع بيد مندوب التوصيل", en: "If the order or size differs, please contact us to exchange it. Do not return it through the delivery courier" },
+  addTrackingNumber: { ar: "إضافة رقم التتبع", en: "Add Tracking Number" },
+  trackingAdded: { ar: "تم إضافة رقم التتبع بنجاح", en: "Tracking number added successfully" },
+  saveProductImages: { ar: "حفظ صور البضاعة", en: "Save Product Images" },
+  updateOrderStatus: { ar: "تحديد حالة الطلب", en: "Update Order Status" },
+  orderReceived: { ar: "تم الاستلام", en: "Received" },
+  orderCancelled: { ar: "ملغي", en: "Cancelled" },
+  receivedItemsCount: { ar: "عدد البضاعة المستلمة", en: "Received Items Count" },
+  accountingAmount: { ar: "مبلغ التحاسب", en: "Accounting Amount" },
+  confirm: { ar: "تم", en: "Confirm" },
+  orderMarkedReceived: { ar: "تم تأكيد استلام الطلب", en: "Order marked as received" },
+  accounting: { ar: "التحاسب", en: "Accounting" },
+  accountingDesc: { ar: "التحاسب حسب نوع البضاعة", en: "Accounting by product type" },
+  totalAccountingAmount: { ar: "المبلغ الكلي للتحاسب", en: "Total Accounting Amount" },
+  dinar: { ar: "دينار", en: "IQD" },
+  received: { ar: "مستلم", en: "Received" },
+  cancelled: { ar: "ملغي", en: "Cancelled" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {

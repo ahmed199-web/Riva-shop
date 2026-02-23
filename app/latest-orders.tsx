@@ -81,6 +81,9 @@ interface FullOrder {
   date: string;
   estimatedDeliveryMin?: string;
   estimatedDeliveryMax?: string;
+  trackingNumber?: string;
+  status?: "pending" | "received" | "cancelled";
+  receivedItemCount?: number;
 }
 
 const ORDER_CATEGORIES = [
@@ -107,6 +110,9 @@ function AdminOrderCard({
   onDelete,
   onEdit,
   onImagePress,
+  onAddTracking,
+  onSaveImages,
+  onChangeStatus,
 }: {
   item: FullOrder;
   index: number;
@@ -115,6 +121,9 @@ function AdminOrderCard({
   onDelete: (id: string) => void;
   onEdit: (item: FullOrder) => void;
   onImagePress: (uri: string) => void;
+  onAddTracking: (id: string) => void;
+  onSaveImages: (item: FullOrder) => void;
+  onChangeStatus: (item: FullOrder) => void;
 }) {
   const isAr = language === "ar";
   const categoryInfo = ORDER_CATEGORIES.find((c) => c.key === item.orderType);
@@ -365,6 +374,55 @@ function AdminOrderCard({
             {item.date}
           </Text>
         </View>
+
+        <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30" }]}>
+          <Ionicons name="information-circle-outline" size={16} color={colors.warning} />
+          <Text style={[styles.autoNoteText, { color: colors.warning }]}>
+            {t("autoNote", language)}
+          </Text>
+        </View>
+
+        <View style={styles.orderActionButtons}>
+          {!item.trackingNumber ? (
+            <Pressable
+              onPress={() => { haptic(); onAddTracking(item.id); }}
+              style={[styles.orderActionBtn, { backgroundColor: colors.info + "15", borderColor: colors.info + "30" }]}
+            >
+              <Ionicons name="barcode-outline" size={16} color={colors.info} />
+              <Text style={[styles.orderActionBtnText, { color: colors.info }]}>{t("addTrackingNumber", language)}</Text>
+            </Pressable>
+          ) : (
+            <View style={[styles.trackingBadge, { backgroundColor: colors.success + "15", borderColor: colors.success + "30" }]}>
+              <Ionicons name="barcode-outline" size={14} color={colors.success} />
+              <Text style={[styles.trackingBadgeText, { color: colors.success }]}>{item.trackingNumber}</Text>
+            </View>
+          )}
+
+          <Pressable
+            onPress={() => { haptic(); onSaveImages(item); }}
+            style={[styles.orderActionBtn, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "30" }]}
+          >
+            <Ionicons name="download-outline" size={16} color={colors.primary} />
+            <Text style={[styles.orderActionBtnText, { color: colors.primary }]}>{t("saveProductImages", language)}</Text>
+          </Pressable>
+
+          {(!item.status || item.status === "pending") ? (
+            <Pressable
+              onPress={() => { haptic(); onChangeStatus(item); }}
+              style={[styles.orderActionBtn, { backgroundColor: colors.warning + "15", borderColor: colors.warning + "30" }]}
+            >
+              <Ionicons name="checkmark-done-outline" size={16} color={colors.warning} />
+              <Text style={[styles.orderActionBtnText, { color: colors.warning }]}>{t("updateOrderStatus", language)}</Text>
+            </Pressable>
+          ) : (
+            <View style={[styles.statusBadge, { backgroundColor: item.status === "received" ? colors.success + "15" : colors.error + "15" }]}>
+              <Ionicons name={item.status === "received" ? "checkmark-circle" : "close-circle"} size={16} color={item.status === "received" ? colors.success : colors.error} />
+              <Text style={[styles.statusBadgeText, { color: item.status === "received" ? colors.success : colors.error }]}>
+                {item.status === "received" ? t("orderReceived", language) : t("orderCancelled", language)}
+              </Text>
+            </View>
+          )}
+        </View>
       </View>
     </Animated.View>
   );
@@ -478,6 +536,16 @@ export default function LatestOrdersScreen() {
   const [ordersPageVisible, setOrdersPageVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
+  const [trackingModalVisible, setTrackingModalVisible] = useState(false);
+  const [trackingOrderId, setTrackingOrderId] = useState<string | null>(null);
+  const [trackingInput, setTrackingInput] = useState("");
+  const [statusModalVisible, setStatusModalVisible] = useState(false);
+  const [statusOrder, setStatusOrder] = useState<FullOrder | null>(null);
+  const [receivedConfirmVisible, setReceivedConfirmVisible] = useState(false);
+  const [receivedOrder, setReceivedOrder] = useState<FullOrder | null>(null);
+  const [accountingModalVisible, setAccountingModalVisible] = useState(false);
+  const [accountingCategoryDetail, setAccountingCategoryDetail] = useState<string | null>(null);
+  const [accountingDetailStatus, setAccountingDetailStatus] = useState<"received" | "cancelled">("received");
 
   const filteredOrders = orders.filter(o => {
     const q = searchQuery.toLowerCase();
@@ -761,7 +829,7 @@ export default function LatestOrdersScreen() {
     minDate.setDate(minDate.getDate() + 10);
     const maxDate = new Date(orderDate);
     maxDate.setDate(maxDate.getDate() + 15);
-    const formatD = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
+    const formatD = (d: Date) => `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 
     if (editingOrderId) {
       const existingOrder = orders.find(o => o.id === editingOrderId);
@@ -781,11 +849,7 @@ export default function LatestOrdersScreen() {
         deliveryFee,
         accountPlatform: formAccountPlatform || undefined,
         accountScreenshot: formAccountScreenshot || undefined,
-        date: existingOrder?.date || new Date().toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        }),
+        date: existingOrder?.date || (() => { const d = new Date(); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; })(),
         estimatedDeliveryMin: existingOrder?.estimatedDeliveryMin || formatD(minDate),
         estimatedDeliveryMax: existingOrder?.estimatedDeliveryMax || formatD(maxDate),
       };
@@ -822,11 +886,7 @@ export default function LatestOrdersScreen() {
       deliveryFee,
       accountPlatform: formAccountPlatform || undefined,
       accountScreenshot: formAccountScreenshot || undefined,
-      date: new Date().toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      }),
+      date: (() => { const d = new Date(); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; })(),
       estimatedDeliveryMin: formatD(minDate),
       estimatedDeliveryMax: formatD(maxDate),
     };
@@ -950,6 +1010,84 @@ export default function LatestOrdersScreen() {
     Alert.alert(t("storyPublished", language));
   };
 
+  const handleAddTracking = (orderId: string) => {
+    setTrackingOrderId(orderId);
+    setTrackingInput("");
+    setTrackingModalVisible(true);
+  };
+
+  const submitTracking = async () => {
+    if (!trackingInput.trim() || !trackingOrderId) return;
+    haptic();
+    const updated = orders.map(o => o.id === trackingOrderId ? { ...o, trackingNumber: trackingInput.trim() } : o);
+    setOrders(updated);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+
+    try {
+      const stored = await AsyncStorage.getItem("riva_tracked_orders");
+      const tracked = stored ? JSON.parse(stored) : [];
+      const exists = tracked.find((t: any) => t.trackingNumber === trackingInput.trim());
+      if (!exists) {
+        const newTracked = {
+          id: Date.now().toString(),
+          trackingNumber: trackingInput.trim(),
+          statusStep: 0,
+          stepDates: [new Date().toISOString()],
+          createdAt: new Date().toISOString(),
+        };
+        await AsyncStorage.setItem("riva_tracked_orders", JSON.stringify([newTracked, ...tracked]));
+      }
+    } catch {}
+
+    setTrackingModalVisible(false);
+    setTrackingOrderId(null);
+    Alert.alert(t("trackingAdded", language));
+  };
+
+  const handleSaveImages = async (order: FullOrder) => {
+    haptic();
+    const imageUris = order.products.map(p => p.imageUri).filter(Boolean);
+    if (imageUris.length === 0) return;
+    try {
+      await Share.share({ message: imageUris.join("\n") });
+    } catch {}
+  };
+
+  const handleChangeStatus = (order: FullOrder) => {
+    setStatusOrder(order);
+    setStatusModalVisible(true);
+  };
+
+  const setOrderStatus = async (status: "received" | "cancelled") => {
+    if (!statusOrder) return;
+    haptic();
+
+    if (status === "received") {
+      setReceivedOrder(statusOrder);
+      setStatusModalVisible(false);
+      setReceivedConfirmVisible(true);
+      return;
+    }
+
+    const updated = orders.map(o => o.id === statusOrder.id ? { ...o, status } : o);
+    setOrders(updated);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setStatusModalVisible(false);
+    setStatusOrder(null);
+  };
+
+  const confirmReceived = async () => {
+    if (!receivedOrder) return;
+    haptic();
+    const totalItems = receivedOrder.totalItems;
+    const updated = orders.map(o => o.id === receivedOrder.id ? { ...o, status: "received" as const, receivedItemCount: totalItems } : o);
+    setOrders(updated);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setReceivedConfirmVisible(false);
+    setReceivedOrder(null);
+    Alert.alert(t("orderMarkedReceived", language));
+  };
+
   const renderAdminItem = ({
     item,
     index,
@@ -964,7 +1102,10 @@ export default function LatestOrdersScreen() {
       language={language}
       onDelete={confirmDeleteOrder}
       onEdit={openEditModal}
-      onImagePress={(uri) => setZoomImageUri(uri)}
+      onImagePress={(uri: string) => setZoomImageUri(uri)}
+      onAddTracking={handleAddTracking}
+      onSaveImages={handleSaveImages}
+      onChangeStatus={handleChangeStatus}
     />
   );
 
@@ -1275,6 +1416,30 @@ export default function LatestOrdersScreen() {
                 </Text>
                 <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
                   {t("pinnedOrdersDesc", language)}
+                </Text>
+              </View>
+              <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
+            </Pressable>
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(500).springify()}>
+            <Pressable
+              onPress={() => {
+                haptic();
+                setAccountingModalVisible(true);
+                setAccountingCategoryDetail(null);
+              }}
+              style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
+            >
+              <View style={[styles.dashboardCardIcon, { backgroundColor: colors.success + "25" }]}>
+                <Ionicons name="calculator-outline" size={28} color={colors.success} />
+              </View>
+              <View style={[styles.dashboardCardContent, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                <Text style={[styles.dashboardCardTitle, { color: colors.text }]}>
+                  {t("accounting", language)}
+                </Text>
+                <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
+                  {t("accountingDesc", language)}
                 </Text>
               </View>
               <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
@@ -2570,6 +2735,233 @@ export default function LatestOrdersScreen() {
           </ScrollView>
         </View>
       </Modal>
+
+      <Modal
+        visible={trackingModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTrackingModalVisible(false)}
+      >
+        <View style={styles.deleteOverlay}>
+          <View style={[styles.deleteDialog, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.deleteDialogTitle, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+              {t("addTrackingNumber", language)}
+            </Text>
+            <TextInput
+              style={[styles.formInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left", marginVertical: 12 }]}
+              value={trackingInput}
+              onChangeText={setTrackingInput}
+              placeholder={t("enterTracking", language)}
+              placeholderTextColor={colors.textSecondary}
+              autoCapitalize="characters"
+            />
+            <View style={[styles.deleteDialogActions, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+              <Pressable onPress={() => { haptic(); setTrackingModalVisible(false); }} style={[styles.deleteDialogButton, { backgroundColor: colors.border }]}>
+                <Text style={[styles.deleteDialogButtonText, { color: colors.text }]}>{t("cancel", language)}</Text>
+              </Pressable>
+              <Pressable onPress={submitTracking} style={[styles.deleteDialogButton, { backgroundColor: colors.primary }]}>
+                <Text style={[styles.deleteDialogButtonText, { color: colors.textLight }]}>{t("addOrder", language)}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={statusModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setStatusModalVisible(false)}
+      >
+        <View style={styles.deleteOverlay}>
+          <View style={[styles.deleteDialog, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.deleteDialogTitle, { color: colors.text, textAlign: "center" }]}>
+              {t("updateOrderStatus", language)}
+            </Text>
+            <View style={{ gap: 12, marginTop: 16 }}>
+              <Pressable
+                onPress={() => setOrderStatus("received")}
+                style={[styles.statusOptionBtn, { backgroundColor: colors.success + "15", borderColor: colors.success + "40" }]}
+              >
+                <Ionicons name="checkmark-circle" size={24} color={colors.success} />
+                <Text style={[styles.statusOptionText, { color: colors.success }]}>{t("orderReceived", language)}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setOrderStatus("cancelled")}
+                style={[styles.statusOptionBtn, { backgroundColor: colors.error + "15", borderColor: colors.error + "40" }]}
+              >
+                <Ionicons name="close-circle" size={24} color={colors.error} />
+                <Text style={[styles.statusOptionText, { color: colors.error }]}>{t("orderCancelled", language)}</Text>
+              </Pressable>
+            </View>
+            <Pressable onPress={() => { haptic(); setStatusModalVisible(false); }} style={[styles.deleteDialogButton, { backgroundColor: colors.border, marginTop: 16 }]}>
+              <Text style={[styles.deleteDialogButtonText, { color: colors.text }]}>{t("cancel", language)}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={receivedConfirmVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReceivedConfirmVisible(false)}
+      >
+        <View style={styles.deleteOverlay}>
+          <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.summaryTitle, { color: colors.primary }]}>
+              {t("receivedItemsCount", language)}
+            </Text>
+            {receivedOrder && (
+              <>
+                <Text style={[styles.summaryOrderNum, { color: colors.text }]}>
+                  #{String(receivedOrder.orderNumber || 0).padStart(3, "0")}
+                </Text>
+                <View style={[styles.receivedSummaryBox, { backgroundColor: colors.primaryLight + "15", borderColor: colors.border }]}>
+                  <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("totalItems", language)}:</Text>
+                    <Text style={[styles.summaryTotalValue, { color: colors.primary }]}>{receivedOrder.totalItems}</Text>
+                  </View>
+                  <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("totalCost", language)}:</Text>
+                    <Text style={[styles.summaryTotalValue, { color: colors.primary }]}>{receivedOrder.totalCost}</Text>
+                  </View>
+                  <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("accountingAmount", language)}:</Text>
+                    <Text style={[styles.summaryTotalValue, { color: colors.success, fontSize: 22 }]}>{receivedOrder.totalItems * 500}</Text>
+                  </View>
+                </View>
+              </>
+            )}
+            <View style={[styles.deleteDialogActions, { flexDirection: isAr ? "row-reverse" : "row", marginTop: 16 }]}>
+              <Pressable onPress={() => { haptic(); setReceivedConfirmVisible(false); }} style={[styles.deleteDialogButton, { backgroundColor: colors.border }]}>
+                <Text style={[styles.deleteDialogButtonText, { color: colors.text }]}>{t("cancel", language)}</Text>
+              </Pressable>
+              <Pressable onPress={confirmReceived} style={[styles.deleteDialogButton, { backgroundColor: colors.success }]}>
+                <Text style={[styles.deleteDialogButtonText, { color: colors.textLight }]}>{t("confirm", language)}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={accountingModalVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => { setAccountingModalVisible(false); setAccountingCategoryDetail(null); }}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <LinearGradient
+            colors={[colors.gradientStart, colors.gradientEnd]}
+            style={styles.modalHeader}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <View style={[styles.modalHeaderRow, { paddingTop: topInset + 8, flexDirection: isAr ? "row-reverse" : "row" }]}>
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  if (accountingCategoryDetail) {
+                    setAccountingCategoryDetail(null);
+                  } else {
+                    setAccountingModalVisible(false);
+                  }
+                }}
+                style={styles.headerButton}
+              >
+                <Ionicons name={accountingCategoryDetail ? (isAr ? "arrow-forward" : "arrow-back") : "close"} size={24} color={colors.textLight} />
+              </Pressable>
+              <Text style={[styles.headerTitle, { color: colors.textLight }]}>
+                {accountingCategoryDetail ? t(accountingCategoryDetail as any, language) : t("accounting", language)}
+              </Text>
+              <View style={{ width: 40 }} />
+            </View>
+          </LinearGradient>
+
+          {!accountingCategoryDetail ? (
+            <ScrollView contentContainerStyle={[styles.formContent, { paddingBottom: bottomInset + 40 }]} showsVerticalScrollIndicator={false}>
+              <View style={[styles.accountingTotalCard, { backgroundColor: colors.primaryLight + "15", borderColor: colors.border }]}>
+                <Text style={[styles.accountingTotalLabel, { color: colors.textSecondary }]}>{t("totalAccountingAmount", language)}</Text>
+                <Text style={[styles.accountingTotalValue, { color: colors.primary }]}>
+                  {orders.filter(o => o.status === "received").reduce((sum, o) => sum + o.totalItems, 0) * 500} {t("dinar", language)}
+                </Text>
+              </View>
+
+              {ORDER_CATEGORIES.map((cat) => {
+                const catOrders = orders.filter(o => o.orderType === cat.key);
+                const receivedOrders = catOrders.filter(o => o.status === "received");
+                const cancelledOrders = catOrders.filter(o => o.status === "cancelled");
+                const receivedItems = receivedOrders.reduce((sum, o) => sum + o.totalItems, 0);
+                const amount = receivedItems * 500;
+
+                return (
+                  <Pressable
+                    key={cat.key}
+                    onPress={() => { haptic(); setAccountingCategoryDetail(cat.key); setAccountingDetailStatus("received"); }}
+                    style={[styles.accountingCatCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  >
+                    <View style={[styles.accountingCatHeader, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                      <View style={[styles.dashboardCardIcon, { backgroundColor: colors.primaryLight + "25", width: 44, height: 44, borderRadius: 14 }]}>
+                        <MaterialCommunityIcons name={cat.icon} size={22} color={colors.primary} />
+                      </View>
+                      <View style={[styles.accountingCatInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                        <Text style={[styles.accountingCatTitle, { color: colors.text }]}>{t(cat.key as any, language)}</Text>
+                        <Text style={[styles.accountingCatAmount, { color: colors.success }]}>{amount} {t("dinar", language)}</Text>
+                      </View>
+                      <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={20} color={colors.textSecondary} />
+                    </View>
+                    <View style={[styles.accountingCatStats, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                      <View style={[styles.accountingStatBadge, { backgroundColor: colors.success + "15" }]}>
+                        <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+                        <Text style={[styles.accountingStatText, { color: colors.success }]}>{receivedOrders.length} {t("received", language)}</Text>
+                      </View>
+                      <View style={[styles.accountingStatBadge, { backgroundColor: colors.error + "15" }]}>
+                        <Ionicons name="close-circle" size={14} color={colors.error} />
+                        <Text style={[styles.accountingStatText, { color: colors.error }]}>{cancelledOrders.length} {t("cancelled", language)}</Text>
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : (
+            <View style={{ flex: 1 }}>
+              <View style={[styles.accountingTabBar, { flexDirection: isAr ? "row-reverse" : "row", borderColor: colors.border }]}>
+                <Pressable
+                  onPress={() => { haptic(); setAccountingDetailStatus("received"); }}
+                  style={[styles.accountingTab, accountingDetailStatus === "received" && { borderBottomColor: colors.success, borderBottomWidth: 2 }]}
+                >
+                  <Text style={[styles.accountingTabText, { color: accountingDetailStatus === "received" ? colors.success : colors.textSecondary }]}>
+                    {t("received", language)} ({orders.filter(o => o.orderType === accountingCategoryDetail && o.status === "received").length})
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => { haptic(); setAccountingDetailStatus("cancelled"); }}
+                  style={[styles.accountingTab, accountingDetailStatus === "cancelled" && { borderBottomColor: colors.error, borderBottomWidth: 2 }]}
+                >
+                  <Text style={[styles.accountingTabText, { color: accountingDetailStatus === "cancelled" ? colors.error : colors.textSecondary }]}>
+                    {t("cancelled", language)} ({orders.filter(o => o.orderType === accountingCategoryDetail && o.status === "cancelled").length})
+                  </Text>
+                </Pressable>
+              </View>
+              <FlatList
+                data={orders.filter(o => o.orderType === accountingCategoryDetail && o.status === accountingDetailStatus)}
+                renderItem={renderAdminItem}
+                keyExtractor={(item) => item.id}
+                contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset + 20 }]}
+                scrollEnabled={true}
+                ListEmptyComponent={
+                  <View style={styles.emptyState}>
+                    <MaterialCommunityIcons name="inbox-outline" size={64} color={colors.primaryLight} />
+                    <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("noItems", language)}</Text>
+                  </View>
+                }
+              />
+            </View>
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -3358,5 +3750,152 @@ const styles = StyleSheet.create({
   },
   copyIcon: {
     padding: 4,
+  },
+  autoNoteBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginHorizontal: 14,
+    marginBottom: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8,
+  },
+  autoNoteText: {
+    flex: 1,
+    fontSize: 11,
+    fontFamily: "Poppins_500Medium",
+    lineHeight: 18,
+  },
+  orderActionButtons: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    gap: 8,
+  },
+  orderActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8,
+  },
+  orderActionBtnText: {
+    fontSize: 13,
+    fontFamily: "Poppins_500Medium",
+  },
+  trackingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 6,
+  },
+  trackingBadgeText: {
+    fontSize: 12,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 6,
+  },
+  statusBadgeText: {
+    fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  statusOptionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 10,
+  },
+  statusOptionText: {
+    fontSize: 16,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  receivedSummaryBox: {
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginTop: 12,
+    gap: 12,
+  },
+  accountingTotalCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 20,
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  accountingTotalLabel: {
+    fontSize: 14,
+    fontFamily: "Poppins_500Medium",
+    marginBottom: 4,
+  },
+  accountingTotalValue: {
+    fontSize: 28,
+    fontFamily: "Poppins_700Bold",
+  },
+  accountingCatCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 10,
+    gap: 12,
+  },
+  accountingCatHeader: {
+    alignItems: "center",
+    gap: 12,
+  },
+  accountingCatInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  accountingCatTitle: {
+    fontSize: 15,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  accountingCatAmount: {
+    fontSize: 14,
+    fontFamily: "Poppins_700Bold",
+  },
+  accountingCatStats: {
+    gap: 8,
+  },
+  accountingStatBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 4,
+  },
+  accountingStatText: {
+    fontSize: 12,
+    fontFamily: "Poppins_500Medium",
+  },
+  accountingTabBar: {
+    borderBottomWidth: 1,
+    marginHorizontal: 16,
+  },
+  accountingTab: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  accountingTabText: {
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
   },
 });
