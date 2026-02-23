@@ -3120,6 +3120,23 @@ export default function LatestOrdersScreen() {
                 <Ionicons name="checkmark-done-outline" size={22} color={colors.success} />
                 <Text style={[styles.statusOptionText, { color: colors.success, fontSize: 14 }]}>{t("updateOrderStatus", language)}</Text>
               </Pressable>
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  setActionsMenuVisible(false);
+                  if (actionsMenuOrder) {
+                    const msg = t("notificationMessage", language)
+                      .replace("{name}", actionsMenuOrder.customerName)
+                      .replace("{order}", String(actionsMenuOrder.orderNumber || 0).padStart(3, "0"));
+                    const phone = actionsMenuOrder.customerPhone1.replace(/[^0-9]/g, "");
+                    Linking.openURL(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`);
+                  }
+                }}
+                style={[styles.statusOptionBtn, { backgroundColor: "#25D366" + "18", borderColor: "#25D366" + "40" }]}
+              >
+                <Ionicons name="notifications-outline" size={22} color="#25D366" />
+                <Text style={[styles.statusOptionText, { color: "#25D366", fontSize: 14 }]}>{t("sendNotification", language)}</Text>
+              </Pressable>
             </View>
             <Pressable onPress={() => { haptic(); setActionsMenuVisible(false); }} style={[styles.deleteDialogButton, { backgroundColor: colors.border, marginTop: 16 }]}>
               <Text style={[styles.deleteDialogButtonText, { color: colors.text }]}>{t("cancel", language)}</Text>

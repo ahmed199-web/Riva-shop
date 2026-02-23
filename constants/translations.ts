@@ -191,6 +191,8 @@ const translations = {
   latestReservedSubtitle: { ar: "اطلع على آخر المنتجات المحجوزة", en: "View the latest reserved products" },
   noReserved: { ar: "لا توجد حجوزات حالياً", en: "No reservations yet" },
   viewAll: { ar: "عرض الكل", en: "View All" },
+  sendNotification: { ar: "إرسال إشعار للزبون", en: "Send Notification to Customer" },
+  notificationMessage: { ar: "مرحبا {name} 👋\nطلبك رقم #{order} من مجموعة ريفا للتسوق قيد المعالجة.\nشكراً لتعاملك معنا ❤️", en: "Hello {name} 👋\nYour order #{order} from Riva Shopping Group is being processed.\nThank you for shopping with us ❤️" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {
