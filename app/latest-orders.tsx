@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -28,6 +28,9 @@ import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useStories, StoryCategory } from "@/contexts/StoryContext";
+import { captureRef } from "react-native-view-shot";
+import * as Sharing from "expo-sharing";
+import * as MediaLibrary from "expo-media-library";
 
 const { width } = Dimensions.get("window");
 const CARD_WIDTH = (width - 52) / 2;
@@ -610,6 +613,8 @@ export default function LatestOrdersScreen() {
   const [accountingDetailStatus, setAccountingDetailStatus] = useState<"received" | "cancelled">("received");
   const [actionsMenuVisible, setActionsMenuVisible] = useState(false);
   const [actionsMenuOrder, setActionsMenuOrder] = useState<FullOrder | null>(null);
+  const [invoiceCaptureOrder, setInvoiceCaptureOrder] = useState<FullOrder | null>(null);
+  const invoiceRef = useRef<View>(null);
   const [replaceModalVisible, setReplaceModalVisible] = useState(false);
   const [replaceOrder, setReplaceOrder] = useState<FullOrder | null>(null);
   const [selectedReplaceItems, setSelectedReplaceItems] = useState<string[]>([]);
@@ -1213,6 +1218,39 @@ export default function LatestOrdersScreen() {
   const handleActionsMenu = (order: FullOrder) => {
     setActionsMenuOrder(order);
     setActionsMenuVisible(true);
+  };
+
+  const handleCaptureInvoice = async (order: FullOrder) => {
+    setActionsMenuVisible(false);
+    setInvoiceCaptureOrder(order);
+    setTimeout(async () => {
+      try {
+        if (!invoiceRef.current) return;
+        const uri = await captureRef(invoiceRef, { format: "png", quality: 1 });
+        if (Platform.OS === "web") {
+          const link = document.createElement("a");
+          link.href = uri;
+          link.download = `invoice_${String(order.orderNumber || 0).padStart(3, "0")}.png`;
+          link.click();
+        } else {
+          const { status } = await MediaLibrary.requestPermissionsAsync();
+          if (status === "granted") {
+            await MediaLibrary.saveToLibraryAsync(uri);
+            Alert.alert(t("invoiceSaved", language));
+          } else {
+            await Sharing.shareAsync(uri);
+          }
+        }
+      } catch {
+        try {
+          if (invoiceRef.current) {
+            const uri = await captureRef(invoiceRef, { format: "png", quality: 1 });
+            await Sharing.shareAsync(uri);
+          }
+        } catch {}
+      }
+      setInvoiceCaptureOrder(null);
+    }, 500);
   };
 
   const handleReplaceItems = (order: FullOrder) => {
@@ -3121,6 +3159,13 @@ export default function LatestOrdersScreen() {
                 <Text style={[styles.statusOptionText, { color: colors.success, fontSize: 14 }]}>{t("updateOrderStatus", language)}</Text>
               </Pressable>
               <Pressable
+                onPress={() => { haptic(); if (actionsMenuOrder) handleCaptureInvoice(actionsMenuOrder); }}
+                style={[styles.statusOptionBtn, { backgroundColor: "#F59E0B" + "12", borderColor: "#F59E0B" + "30" }]}
+              >
+                <Ionicons name="camera-outline" size={22} color="#F59E0B" />
+                <Text style={[styles.statusOptionText, { color: "#F59E0B", fontSize: 14 }]}>{t("captureInvoice", language)}</Text>
+              </Pressable>
+              <Pressable
                 onPress={() => {
                   haptic();
                   setActionsMenuVisible(false);
@@ -3144,6 +3189,77 @@ export default function LatestOrdersScreen() {
           </View>
         </View>
       </Modal>
+
+      {invoiceCaptureOrder && (
+        <Modal visible={true} transparent animationType="none" onRequestClose={() => setInvoiceCaptureOrder(null)}>
+          <View style={styles.deleteOverlay}>
+            <View ref={invoiceRef} collapsable={false} style={styles.invoiceCaptureCard}>
+              <LinearGradient
+                colors={["#1E1B4B", "#312E81"]}
+                style={styles.invoiceCaptureHeader}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Text style={styles.invoiceCaptureHeaderTitle}>مجموعة ريفا للتسوق</Text>
+                <Text style={styles.invoiceCaptureHeaderSub}>Riva Shopping Group</Text>
+              </LinearGradient>
+              <View style={styles.invoiceCaptureBody}>
+                <View style={styles.invoiceCaptureOrderBadge}>
+                  <Text style={styles.invoiceCaptureOrderNum}>#{String(invoiceCaptureOrder.orderNumber || 0).padStart(3, "0")}</Text>
+                </View>
+                <View style={styles.invoiceCaptureRow}>
+                  <Ionicons name="person-outline" size={16} color="#7C3AED" />
+                  <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.customerName}</Text>
+                </View>
+                <View style={styles.invoiceCaptureRow}>
+                  <Ionicons name="location-outline" size={16} color="#7C3AED" />
+                  <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.customerProvince} - {invoiceCaptureOrder.customerArea}</Text>
+                </View>
+                <View style={styles.invoiceCaptureRow}>
+                  <Ionicons name="navigate-outline" size={16} color="#7C3AED" />
+                  <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.nearestPoint || "-"}</Text>
+                </View>
+                <View style={styles.invoiceCaptureRow}>
+                  <Ionicons name="call-outline" size={16} color="#7C3AED" />
+                  <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.customerPhone1}</Text>
+                </View>
+                {invoiceCaptureOrder.customerPhone2 ? (
+                  <View style={styles.invoiceCaptureRow}>
+                    <Ionicons name="call-outline" size={16} color="#7C3AED" />
+                    <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.customerPhone2}</Text>
+                  </View>
+                ) : null}
+                <View style={styles.invoiceCaptureDivider} />
+                {invoiceCaptureOrder.products.map((p, i) => (
+                  <View key={p.id} style={styles.invoiceCaptureProductRow}>
+                    <Text style={styles.invoiceCaptureProductText}>
+                      {i + 1}. {t("size", language)}: {p.size === "غير ذلك" ? p.customSize || p.size : p.size} | {t("price", language)}: {p.price} | x{p.quantity}
+                    </Text>
+                  </View>
+                ))}
+                <View style={styles.invoiceCaptureDivider} />
+                <View style={styles.invoiceCaptureTotalRow}>
+                  <Text style={styles.invoiceCaptureTotalLabel}>{t("deliveryFee", language)}</Text>
+                  <Text style={styles.invoiceCaptureTotalValue}>{invoiceCaptureOrder.deliveryFee || 0}</Text>
+                </View>
+                <View style={styles.invoiceCaptureTotalRow}>
+                  <Text style={[styles.invoiceCaptureTotalLabel, { fontFamily: "Poppins_700Bold", fontSize: 16 }]}>{t("totalCost", language)}</Text>
+                  <Text style={[styles.invoiceCaptureTotalValue, { fontFamily: "Poppins_700Bold", fontSize: 16, color: "#7C3AED" }]}>{invoiceCaptureOrder.totalCost}</Text>
+                </View>
+                {invoiceCaptureOrder.estimatedDeliveryMin && invoiceCaptureOrder.estimatedDeliveryMax ? (
+                  <View style={styles.invoiceCaptureDeliveryRow}>
+                    <Ionicons name="calendar-outline" size={14} color="#7C3AED" />
+                    <Text style={styles.invoiceCaptureDeliveryText}>
+                      {invoiceCaptureOrder.estimatedDeliveryMin} → {invoiceCaptureOrder.estimatedDeliveryMax}
+                    </Text>
+                  </View>
+                ) : null}
+                <Text style={styles.invoiceCaptureDate}>{invoiceCaptureOrder.date}</Text>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
 
       <Modal
         visible={cancelDirectSaleVisible}
@@ -4479,5 +4595,112 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Poppins_600SemiBold",
     marginBottom: 10,
+  },
+  invoiceCaptureCard: {
+    width: width - 48,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    overflow: "hidden",
+    elevation: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+  },
+  invoiceCaptureHeader: {
+    paddingVertical: 20,
+    paddingHorizontal: 24,
+    alignItems: "center",
+  },
+  invoiceCaptureHeaderTitle: {
+    fontSize: 20,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFFFFF",
+  },
+  invoiceCaptureHeaderSub: {
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255,255,255,0.7)",
+    marginTop: 2,
+  },
+  invoiceCaptureBody: {
+    padding: 20,
+  },
+  invoiceCaptureOrderBadge: {
+    alignSelf: "center",
+    backgroundColor: "#EDE9FE",
+    paddingHorizontal: 20,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginBottom: 16,
+  },
+  invoiceCaptureOrderNum: {
+    fontSize: 18,
+    fontFamily: "Poppins_700Bold",
+    color: "#7C3AED",
+  },
+  invoiceCaptureRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 8,
+  },
+  invoiceCaptureLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: "Poppins_500Medium",
+    color: "#1F2937",
+    textAlign: "right",
+  },
+  invoiceCaptureDivider: {
+    height: 1,
+    backgroundColor: "#E5E7EB",
+    marginVertical: 12,
+  },
+  invoiceCaptureProductRow: {
+    paddingVertical: 4,
+  },
+  invoiceCaptureProductText: {
+    fontSize: 13,
+    fontFamily: "Poppins_500Medium",
+    color: "#374151",
+    textAlign: "right",
+  },
+  invoiceCaptureTotalRow: {
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 6,
+  },
+  invoiceCaptureTotalLabel: {
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#6B7280",
+  },
+  invoiceCaptureTotalValue: {
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#1F2937",
+  },
+  invoiceCaptureDeliveryRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
+    backgroundColor: "#F3F4F6",
+    padding: 10,
+    borderRadius: 10,
+  },
+  invoiceCaptureDeliveryText: {
+    fontSize: 13,
+    fontFamily: "Poppins_500Medium",
+    color: "#7C3AED",
+  },
+  invoiceCaptureDate: {
+    fontSize: 11,
+    fontFamily: "Poppins_400Regular",
+    color: "#9CA3AF",
+    textAlign: "center",
+    marginTop: 12,
   },
 });
