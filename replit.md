@@ -15,8 +15,8 @@ Preferred communication style: Simple, everyday language.
 - **Routing**: Expo Router (file-based routing) with typed routes. Screens are defined as files in the `app/` directory:
   - `index.tsx` — Home screen with menu navigation
   - `track-orders.tsx` — Order tracking with tracking number input and simulated step progress
-  - `latest-orders.tsx` — Grid display of latest orders with image upload capability
-  - `direct-sales.tsx` — Grid display of direct sale items with image upload capability
+  - `latest-orders.tsx` — Staff management panel with order creation, pinned orders (redesigned with actions menu, replace items, cancel-to-direct-sales flow, manual received item count), accounting system
+  - `direct-sales.tsx` — Grid display of direct sale items with price, size, and type fields
   - `contact.tsx` — Social media links (Facebook, Instagram, WhatsApp)
 - **State Management**: React Query (`@tanstack/react-query`) for server state; React `useState` for local state
 - **Local Storage**: `@react-native-async-storage/async-storage` is used for persisting order and sales data locally on device

@@ -30,6 +30,7 @@ interface SaleItem {
   imageUri: string;
   title: string;
   price: string;
+  size?: string;
 }
 
 const STORAGE_KEY = "riva_direct_sales";
@@ -109,7 +110,14 @@ export default function DirectSalesScreen() {
           <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
             {item.title}
           </Text>
-          <Text style={[styles.cardPrice, { color: colors.primary }]}>{item.price}</Text>
+          {item.size ? (
+            <Text style={[styles.cardSize, { color: colors.textSecondary }]} numberOfLines={1}>
+              {t("size", language)}: {item.size}
+            </Text>
+          ) : null}
+          <Text style={[styles.cardPrice, { color: colors.primary }]}>
+            {item.price && item.price !== "Contact for price" ? `${item.price} ${t("dinar", language)}` : t("price", language)}
+          </Text>
         </View>
       </View>
     </Animated.View>
@@ -236,9 +244,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "Poppins_600SemiBold",
   },
+  cardSize: {
+    fontSize: 11,
+    fontFamily: "Poppins_400Regular",
+    marginTop: 2,
+  },
   cardPrice: {
-    fontSize: 12,
-    fontFamily: "Poppins_500Medium",
+    fontSize: 13,
+    fontFamily: "Poppins_700Bold",
     marginTop: 2,
   },
   deleteButton: {
