@@ -763,20 +763,20 @@ export default function LatestOrdersScreen() {
     haptic();
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [3, 4],
+      allowsMultipleSelection: true,
+      selectionLimit: 20,
       quality: 0.7,
     });
 
-    if (!result.canceled && result.assets[0]) {
-      const newProduct: ProductItem = {
-        id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-        imageUri: result.assets[0].uri,
+    if (!result.canceled && result.assets.length > 0) {
+      const newProducts: ProductItem[] = result.assets.map((asset) => ({
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 9) + asset.uri.slice(-6),
+        imageUri: asset.uri,
         size: "",
         price: 0,
         quantity: 1,
-      };
-      setFormProducts((prev) => [...prev, newProduct]);
+      }));
+      setFormProducts((prev) => [...prev, ...newProducts]);
     }
   };
 
