@@ -1,24 +1,25 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   StyleSheet,
   Text,
   View,
   Pressable,
   Platform,
-  FlatList,
   Dimensions,
   RefreshControl,
+  ScrollView,
+  Alert,
+  Modal,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 import { getColors } from "@/constants/colors";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 
@@ -35,14 +36,44 @@ interface SaleItem {
 
 const STORAGE_KEY = "riva_direct_sales";
 
+const SALE_CATEGORIES = [
+  { key: "all", icon: "view-grid-outline" as const, labelAr: "الكل", labelEn: "All" },
+  { key: "clothes", icon: "tshirt-crew-outline" as const },
+  { key: "accessories", icon: "watch" as const },
+  { key: "hijabsHats", icon: "hat-fedora" as const },
+  { key: "makeup", icon: "lipstick" as const },
+  { key: "shoes", icon: "shoe-heel" as const },
+  { key: "lingerie", icon: "hanger" as const },
+  { key: "generalOrder", icon: "package-variant-closed" as const },
+];
+
+const CATEGORY_TITLE_MAP: Record<string, string[]> = {
+  clothes: ["ملابس", "Clothes", "ملابس نسائية", "Women's Clothing"],
+  accessories: ["اكسسوارات", "Accessories", "إكسسوارات"],
+  hijabsHats: ["حجابات وقبعات", "Hijabs & Hats"],
+  makeup: ["مكياج", "Makeup"],
+  shoes: ["احذية", "Shoes", "أحذية"],
+  lingerie: ["لانجري", "Lingerie"],
+  generalOrder: ["طلب عام", "General Order"],
+};
+
+const haptic = () => {
+  if (Platform.OS !== "web") {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }
+};
+
 export default function DirectSalesScreen() {
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === "web" ? 67 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
   const [items, setItems] = useState<SaleItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
   const { language, isDark } = useAppSettings();
   const colors = getColors(isDark);
+  const isAr = language === "ar";
 
   const loadItems = useCallback(async () => {
     try {
@@ -65,63 +96,48 @@ export default function DirectSalesScreen() {
     setRefreshing(false);
   };
 
-  const addItem = async () => {
-    if (Platform.OS !== "web") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const getCategoryForItem = (item: SaleItem): string => {
+    for (const [catKey, titles] of Object.entries(CATEGORY_TITLE_MAP)) {
+      if (titles.some(title => item.title.toLowerCase() === title.toLowerCase())) {
+        return catKey;
+      }
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.7,
-    });
-
-    if (!result.canceled && result.assets[0]) {
-      const newItem: SaleItem = {
-        id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-        imageUri: result.assets[0].uri,
-        title: `Item #${(items.length + 1).toString().padStart(3, "0")}`,
-        price: "Contact for price",
-      };
-      const updated = [newItem, ...items];
-      setItems(updated);
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    }
+    return "generalOrder";
   };
+
+  const filteredItems = useMemo(() => {
+    if (selectedCategory === "all") return items;
+    return items.filter(item => getCategoryForItem(item) === selectedCategory);
+  }, [items, selectedCategory]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: items.length };
+    for (const item of items) {
+      const cat = getCategoryForItem(item);
+      counts[cat] = (counts[cat] || 0) + 1;
+    }
+    return counts;
+  }, [items]);
 
   const deleteItem = async (id: string) => {
-    if (Platform.OS !== "web") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-    const updated = items.filter((i) => i.id !== id);
-    setItems(updated);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    haptic();
+    Alert.alert(
+      t("deleteItem", language),
+      t("confirmDeleteItem", language),
+      [
+        { text: t("cancel", language), style: "cancel" },
+        {
+          text: t("delete", language),
+          style: "destructive",
+          onPress: async () => {
+            const updated = items.filter((i) => i.id !== id);
+            setItems(updated);
+            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+          },
+        },
+      ]
+    );
   };
-
-  const renderItem = ({ item, index }: { item: SaleItem; index: number }) => (
-    <Animated.View entering={FadeInDown.delay(100 + index * 50).springify()}>
-      <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
-        <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
-        <View style={[styles.cardBadge, { backgroundColor: colors.primary }]}>
-          <MaterialCommunityIcons name="tag-outline" size={12} color={colors.textLight} />
-          <Text style={[styles.cardBadgeText, { color: colors.textLight }]}>For Sale</Text>
-        </View>
-        <View style={styles.cardInfo}>
-          <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
-            {item.title}
-          </Text>
-          {item.size ? (
-            <Text style={[styles.cardSize, { color: colors.textSecondary }]} numberOfLines={1}>
-              {t("size", language)}: {item.size}
-            </Text>
-          ) : null}
-          <Text style={[styles.cardPrice, { color: colors.primary }]}>
-            {item.price && item.price !== "Contact for price" ? `${item.price} ${t("dinar", language)}` : t("price", language)}
-          </Text>
-        </View>
-      </View>
-    </Animated.View>
-  );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -138,20 +154,80 @@ export default function DirectSalesScreen() {
           <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("directSales", language)}</Text>
           <View style={{ width: 40 }} />
         </View>
+        <View style={styles.statsRow}>
+          <View style={[styles.statBadge, { backgroundColor: "rgba(255,255,255,0.15)" }]}>
+            <Text style={styles.statNumber}>{items.length}</Text>
+            <Text style={styles.statLabel}>{isAr ? "منتج" : "Items"}</Text>
+          </View>
+          <View style={[styles.statBadge, { backgroundColor: "rgba(255,255,255,0.15)" }]}>
+            <Text style={styles.statNumber}>
+              {Object.keys(categoryCounts).filter(k => k !== "all" && categoryCounts[k] > 0).length}
+            </Text>
+            <Text style={styles.statLabel}>{isAr ? "تصنيف" : "Categories"}</Text>
+          </View>
+        </View>
       </LinearGradient>
 
-      <FlatList
-        data={items}
-        renderItem={renderItem}
-        keyExtractor={(item) => item.id}
-        numColumns={2}
+      <Animated.View entering={FadeInDown.delay(100).springify()}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryScroll}
+        >
+          {SALE_CATEGORIES.map((cat) => {
+            const count = categoryCounts[cat.key] || 0;
+            const isActive = selectedCategory === cat.key;
+            if (cat.key !== "all" && count === 0) return null;
+            return (
+              <Pressable
+                key={cat.key}
+                onPress={() => { haptic(); setSelectedCategory(cat.key); }}
+                style={[
+                  styles.categoryChip,
+                  {
+                    backgroundColor: isActive ? colors.primary : colors.card,
+                    borderColor: isActive ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name={cat.icon}
+                  size={18}
+                  color={isActive ? colors.textLight : colors.textSecondary}
+                />
+                <Text style={[
+                  styles.categoryChipText,
+                  { color: isActive ? colors.textLight : colors.text },
+                ]}>
+                  {cat.key === "all"
+                    ? (isAr ? cat.labelAr : cat.labelEn)
+                    : t(cat.key as any, language)}
+                </Text>
+                <View style={[
+                  styles.categoryCount,
+                  { backgroundColor: isActive ? "rgba(255,255,255,0.25)" : colors.primaryLight + "20" },
+                ]}>
+                  <Text style={[
+                    styles.categoryCountText,
+                    { color: isActive ? colors.textLight : colors.primary },
+                  ]}>
+                    {count}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </Animated.View>
+
+      <ScrollView
         contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset + 20 }]}
-        columnWrapperStyle={styles.row}
-        scrollEnabled={items.length > 0}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
-        ListEmptyComponent={
+      >
+        {filteredItems.length === 0 ? (
           <View style={styles.emptyState}>
             <MaterialCommunityIcons name="storefront-outline" size={64} color={colors.primaryLight} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("noItems", language)}</Text>
@@ -159,8 +235,89 @@ export default function DirectSalesScreen() {
               {t("addFirstItem", language)}
             </Text>
           </View>
-        }
-      />
+        ) : selectedCategory === "all" ? (
+          SALE_CATEGORIES.filter(cat => cat.key !== "all" && (categoryCounts[cat.key] || 0) > 0).map((cat, catIdx) => {
+            const catItems = items.filter(item => getCategoryForItem(item) === cat.key);
+            return (
+              <Animated.View key={cat.key} entering={FadeInDown.delay(150 + catIdx * 80).springify()}>
+                <View style={[styles.sectionHeader, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                  <View style={[styles.sectionIconBox, { backgroundColor: colors.primary + "15" }]}>
+                    <MaterialCommunityIcons name={cat.icon} size={20} color={colors.primary} />
+                  </View>
+                  <Text style={[styles.sectionTitle, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+                    {t(cat.key as any, language)}
+                  </Text>
+                  <View style={[styles.sectionCount, { backgroundColor: colors.primaryLight + "20" }]}>
+                    <Text style={[styles.sectionCountText, { color: colors.primary }]}>{catItems.length}</Text>
+                  </View>
+                </View>
+                <View style={styles.gridContainer}>
+                  {catItems.map((item, index) => (
+                    <Animated.View key={item.id} entering={FadeInUp.delay(200 + index * 40).springify()} style={{ width: CARD_WIDTH }}>
+                      <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
+                        <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
+                          <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
+                        </Pressable>
+                        <Pressable onPress={() => deleteItem(item.id)} style={styles.deleteButton}>
+                          <Ionicons name="close" size={16} color={colors.error} />
+                        </Pressable>
+                        <View style={styles.cardInfo}>
+                          {item.size ? (
+                            <Text style={[styles.cardSize, { color: colors.textSecondary }]} numberOfLines={1}>
+                              {t("size", language)}: {item.size}
+                            </Text>
+                          ) : null}
+                          <Text style={[styles.cardPrice, { color: colors.primary }]}>
+                            {item.price && item.price !== "Contact for price" && item.price !== "0" ? `${item.price} ${t("dinar", language)}` : ""}
+                          </Text>
+                        </View>
+                      </View>
+                    </Animated.View>
+                  ))}
+                  {catItems.length % 2 !== 0 && <View style={{ width: CARD_WIDTH }} />}
+                </View>
+              </Animated.View>
+            );
+          })
+        ) : (
+          <View style={styles.gridContainer}>
+            {filteredItems.map((item, index) => (
+              <Animated.View key={item.id} entering={FadeInUp.delay(100 + index * 40).springify()} style={{ width: CARD_WIDTH }}>
+                <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
+                  <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
+                    <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
+                  </Pressable>
+                  <Pressable onPress={() => deleteItem(item.id)} style={styles.deleteButton}>
+                    <Ionicons name="close" size={16} color={colors.error} />
+                  </Pressable>
+                  <View style={styles.cardInfo}>
+                    {item.size ? (
+                      <Text style={[styles.cardSize, { color: colors.textSecondary }]} numberOfLines={1}>
+                        {t("size", language)}: {item.size}
+                      </Text>
+                    ) : null}
+                    <Text style={[styles.cardPrice, { color: colors.primary }]}>
+                      {item.price && item.price !== "Contact for price" && item.price !== "0" ? `${item.price} ${t("dinar", language)}` : ""}
+                    </Text>
+                  </View>
+                </View>
+              </Animated.View>
+            ))}
+            {filteredItems.length % 2 !== 0 && <View style={{ width: CARD_WIDTH }} />}
+          </View>
+        )}
+      </ScrollView>
+
+      <Modal visible={!!zoomImageUri} transparent animationType="fade" onRequestClose={() => setZoomImageUri(null)}>
+        <View style={styles.zoomOverlay}>
+          <Pressable onPress={() => setZoomImageUri(null)} style={styles.zoomCloseBtn}>
+            <Ionicons name="close" size={28} color="#FFF" />
+          </Pressable>
+          {zoomImageUri && (
+            <Image source={{ uri: zoomImageUri }} style={styles.zoomImage} contentFit="contain" />
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -170,7 +327,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingBottom: 20,
+    paddingBottom: 16,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
   },
@@ -179,7 +336,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: 8,
   },
   backButton: {
     width: 40,
@@ -193,23 +350,101 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: "Poppins_600SemiBold",
   },
-  addButton: {
-    width: 40,
-    height: 40,
+  statsRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 4,
+  },
+  statBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  statNumber: {
+    fontSize: 16,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFFFFF",
+  },
+  statLabel: {
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255,255,255,0.8)",
+  },
+  categoryScroll: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 8,
+  },
+  categoryChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 8,
+  },
+  categoryChipText: {
+    fontSize: 13,
+    fontFamily: "Poppins_500Medium",
+  },
+  categoryCount: {
+    minWidth: 24,
+    height: 24,
     borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 6,
+  },
+  categoryCountText: {
+    fontSize: 12,
+    fontFamily: "Poppins_700Bold",
+  },
+  sectionHeader: {
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+    marginTop: 8,
+  },
+  sectionIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sectionTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  sectionCount: {
+    minWidth: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+  },
+  sectionCountText: {
+    fontSize: 13,
+    fontFamily: "Poppins_700Bold",
   },
   listContent: {
     padding: 16,
   },
-  row: {
+  gridContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 12,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   card: {
-    width: CARD_WIDTH,
     borderRadius: 16,
     overflow: "hidden",
     shadowOffset: { width: 0, height: 4 },
@@ -222,37 +457,17 @@ const styles = StyleSheet.create({
     width: "100%",
     height: CARD_WIDTH,
   },
-  cardBadge: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  cardBadgeText: {
-    fontSize: 10,
-    fontFamily: "Poppins_500Medium",
-  },
   cardInfo: {
-    padding: 12,
-  },
-  cardTitle: {
-    fontSize: 14,
-    fontFamily: "Poppins_600SemiBold",
+    padding: 10,
+    gap: 2,
   },
   cardSize: {
     fontSize: 11,
     fontFamily: "Poppins_400Regular",
-    marginTop: 2,
   },
   cardPrice: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: "Poppins_700Bold",
-    marginTop: 2,
   },
   deleteButton: {
     position: "absolute",
@@ -280,5 +495,27 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: 40,
     lineHeight: 22,
+  },
+  zoomOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.9)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  zoomImage: {
+    width: "90%",
+    height: "80%",
+  },
+  zoomCloseBtn: {
+    position: "absolute",
+    top: 60,
+    right: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 10,
   },
 });
