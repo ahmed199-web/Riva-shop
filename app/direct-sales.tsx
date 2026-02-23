@@ -168,7 +168,26 @@ export default function DirectSalesScreen() {
         </View>
       </LinearGradient>
 
-      <Animated.View entering={FadeInDown.delay(100).springify()}>
+      <Animated.View entering={FadeInDown.delay(80).springify()}>
+        <View style={styles.deliveryNoticeContainer}>
+          <LinearGradient
+            colors={["#10B981", "#059669"]}
+            style={styles.deliveryNotice}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <View style={styles.deliveryNoticeIcon}>
+              <Ionicons name="rocket-outline" size={20} color="#FFF" />
+            </View>
+            <Text style={styles.deliveryNoticeText}>
+              {isAr ? "مدة التوصيل خلال يومان فقط" : "Delivery within 2 days only"}
+            </Text>
+            <Ionicons name="flash" size={18} color="#FDE68A" />
+          </LinearGradient>
+        </View>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.delay(150).springify()}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -375,9 +394,37 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_400Regular",
     color: "rgba(255,255,255,0.8)",
   },
+  deliveryNoticeContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+  },
+  deliveryNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    gap: 10,
+  },
+  deliveryNoticeIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  deliveryNoticeText: {
+    fontSize: 14,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFFFFF",
+    flex: 1,
+    textAlign: "center",
+  },
   categoryScroll: {
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 12,
     gap: 8,
   },
   categoryChip: {
