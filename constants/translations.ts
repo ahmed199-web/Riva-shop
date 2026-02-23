@@ -148,6 +148,10 @@ const translations = {
   shareOrder: { ar: "مشاركة الطلب", en: "Share Order" },
   close: { ar: "إغلاق", en: "Close" },
   tiktok: { ar: "تيكتوك", en: "TikTok" },
+  pinnedOrders: { ar: "الطلبات المثبتة", en: "Pinned Orders" },
+  pinnedOrdersDesc: { ar: "عرض جميع الطلبات المثبتة", en: "View all pinned orders" },
+  searchOrders: { ar: "بحث في الطلبات...", en: "Search orders..." },
+  copied: { ar: "تم النسخ", en: "Copied" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {
