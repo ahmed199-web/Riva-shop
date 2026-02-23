@@ -952,6 +952,21 @@ export default function LatestOrdersScreen() {
     const updated = [newOrder, ...orders];
     setOrders(updated);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+
+    try {
+      const reservedKey = "riva_reserved_products";
+      const storedReserved = await AsyncStorage.getItem(reservedKey);
+      const existingReserved = storedReserved ? JSON.parse(storedReserved) : [];
+      const newReservedItems = finalProducts.map((p: ProductItem) => ({
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 9) + p.id,
+        imageUri: p.imageUri,
+        size: p.size === "غير ذلك" ? p.customSize || p.size : p.size,
+        orderNumber: newOrder.orderNumber,
+        date: newOrder.date,
+      }));
+      await AsyncStorage.setItem(reservedKey, JSON.stringify([...newReservedItems, ...existingReserved]));
+    } catch {}
+
     setModalVisible(false);
     resetForm();
     setSavedOrder(newOrder);

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,9 +8,11 @@ import {
   Dimensions,
   ImageSourcePropType,
   I18nManager,
+  ScrollView,
+  Modal,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -29,6 +31,7 @@ import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { useStories } from "@/contexts/StoryContext";
 import { t } from "@/constants/translations";
 import StoryViewer from "@/components/StoryViewer";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
 const bannerImage = require("@/assets/images/banner.png");
@@ -36,6 +39,7 @@ const menuBgTrack = require("@/assets/images/menu-track.jpeg");
 const menuBgLatest = require("@/assets/images/menu-latest.jpg");
 const menuBgDirect = require("@/assets/images/menu-direct.jpg");
 const menuBgContact = require("@/assets/images/menu-contact.jpg");
+const reservedBg = require("@/assets/images/reserved-bg.jpg");
 
 const { width } = Dimensions.get("window");
 
@@ -150,6 +154,17 @@ function StoryRing({ hasStories, onPress, isDark }: { hasStories: boolean; onPre
   );
 }
 
+interface ReservedProduct {
+  id: string;
+  imageUri: string;
+  size: string;
+  orderNumber: number;
+  date: string;
+}
+
+const RESERVED_KEY = "riva_reserved_products";
+const RESERVED_CARD_SIZE = 110;
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const topInset = Platform.OS === "web" ? 67 : insets.top;
@@ -159,6 +174,21 @@ export default function HomeScreen() {
   const colors = getColors(isDark);
   const isRTL = language === "ar";
   const [showStoryViewer, setShowStoryViewer] = useState(false);
+  const [reservedProducts, setReservedProducts] = useState<ReservedProduct[]>([]);
+  const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
+
+  const loadReserved = useCallback(async () => {
+    try {
+      const stored = await AsyncStorage.getItem(RESERVED_KEY);
+      if (stored) setReservedProducts(JSON.parse(stored));
+    } catch {}
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadReserved();
+    }, [loadReserved])
+  );
 
   const handleOpenStories = () => {
     if (Platform.OS !== "web") {
@@ -201,57 +231,131 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.bannerSection}>
-        <View style={styles.bannerWrapper}>
-          <Image source={bannerImage} style={styles.bannerImage} contentFit="cover" />
-          <LinearGradient
-            colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)"]}
-            style={styles.bannerGradient}
-            start={{ x: 0, y: 0.3 }}
-            end={{ x: 0, y: 1 }}
-          />
-          <View style={[styles.headerCurve, { backgroundColor: colors.background }]} />
-        </View>
-
-        <View style={styles.logoRow}>
-          <Pressable onPress={toggleLanguage} style={styles.toggleBtn}>
-            <Ionicons name="language" size={16} color="#D4A0E8" />
-            <Text style={styles.toggleText}>{language === "ar" ? "EN" : "عربي"}</Text>
-          </Pressable>
-
-          <Animated.View entering={FadeInUp.delay(100).springify()}>
-            <StoryRing
-              hasStories={hasStories}
-              onPress={handleOpenStories}
-              isDark={isDark}
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomInset + 16 }}>
+        <View style={styles.bannerSection}>
+          <View style={styles.bannerWrapper}>
+            <Image source={bannerImage} style={styles.bannerImage} contentFit="cover" />
+            <LinearGradient
+              colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)"]}
+              style={styles.bannerGradient}
+              start={{ x: 0, y: 0.3 }}
+              end={{ x: 0, y: 1 }}
             />
-          </Animated.View>
+            <View style={[styles.headerCurve, { backgroundColor: colors.background }]} />
+          </View>
 
-          <Pressable onPress={toggleDarkMode} style={styles.toggleBtn}>
-            <Ionicons name={isDark ? "sunny" : "moon"} size={16} color="#D4A0E8" />
-            <Text style={styles.toggleText}>{isDark ? (language === "ar" ? "فاتح" : "Light") : (language === "ar" ? "داكن" : "Dark")}</Text>
-          </Pressable>
+          <View style={styles.logoRow}>
+            <Pressable onPress={toggleLanguage} style={styles.toggleBtn}>
+              <Ionicons name="language" size={16} color="#D4A0E8" />
+              <Text style={styles.toggleText}>{language === "ar" ? "EN" : "عربي"}</Text>
+            </Pressable>
+
+            <Animated.View entering={FadeInUp.delay(100).springify()}>
+              <StoryRing
+                hasStories={hasStories}
+                onPress={handleOpenStories}
+                isDark={isDark}
+              />
+            </Animated.View>
+
+            <Pressable onPress={toggleDarkMode} style={styles.toggleBtn}>
+              <Ionicons name={isDark ? "sunny" : "moon"} size={16} color="#D4A0E8" />
+              <Text style={styles.toggleText}>{isDark ? (language === "ar" ? "فاتح" : "Light") : (language === "ar" ? "داكن" : "Dark")}</Text>
+            </Pressable>
+          </View>
+
+          <Animated.Text entering={FadeInUp.delay(300).springify()} style={[styles.brandTagline, { color: colors.primary }]}>
+            Riva Shop
+          </Animated.Text>
         </View>
 
-        <Animated.Text entering={FadeInUp.delay(300).springify()} style={[styles.brandTagline, { color: colors.primary }]}>
-          Riva Shop
-        </Animated.Text>
-      </View>
+        <View style={styles.menuContainer}>
+          {menuItems.map((item, index) => (
+            <MenuButton
+              key={item.route}
+              icon={item.icon}
+              label={item.label}
+              subtitle={item.subtitle}
+              onPress={() => router.push(item.route)}
+              index={index}
+              bgImage={item.bg}
+              isRTL={isRTL}
+            />
+          ))}
+        </View>
 
-      <View style={[styles.menuContainer, { paddingBottom: bottomInset + 16 }]}>
-        {menuItems.map((item, index) => (
-          <MenuButton
-            key={item.route}
-            icon={item.icon}
-            label={item.label}
-            subtitle={item.subtitle}
-            onPress={() => router.push(item.route)}
-            index={index}
-            bgImage={item.bg}
-            isRTL={isRTL}
-          />
-        ))}
-      </View>
+        {reservedProducts.length > 0 && (
+          <Animated.View entering={FadeInDown.delay(600).springify()}>
+            <View style={styles.reservedSection}>
+              <View style={styles.reservedHeaderWrapper}>
+                <Image source={reservedBg} style={styles.reservedBgImage} contentFit="cover" />
+                <LinearGradient
+                  colors={["rgba(5,14,60,0.75)", "rgba(88,28,135,0.85)"]}
+                  style={styles.reservedBgOverlay}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                />
+                <View style={[styles.reservedHeaderContent, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+                  <View style={styles.reservedIconBox}>
+                    <Ionicons name="sparkles" size={22} color="#FDE68A" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.reservedTitle, { textAlign: isRTL ? "right" : "left" }]}>
+                      {t("latestReserved", language)}
+                    </Text>
+                    <Text style={[styles.reservedSubtitle, { textAlign: isRTL ? "right" : "left" }]}>
+                      {reservedProducts.length} {isRTL ? "منتج محجوز" : "reserved items"}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.reservedScroll}
+                style={{ backgroundColor: colors.card }}
+              >
+                {reservedProducts.slice(0, 20).map((item, index) => (
+                  <Animated.View key={item.id} entering={FadeInDown.delay(700 + index * 50).springify()}>
+                    <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
+                      <View style={[styles.reservedCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                        <Image source={{ uri: item.imageUri }} style={styles.reservedCardImage} contentFit="cover" />
+                        <LinearGradient
+                          colors={["transparent", "rgba(0,0,0,0.7)"]}
+                          style={styles.reservedCardGradient}
+                          start={{ x: 0, y: 0.4 }}
+                          end={{ x: 0, y: 1 }}
+                        />
+                        <View style={styles.reservedCardInfo}>
+                          {item.size ? (
+                            <Text style={styles.reservedCardSize} numberOfLines={1}>{item.size}</Text>
+                          ) : null}
+                          <Text style={styles.reservedCardOrder}>#{String(item.orderNumber || 0).padStart(3, "0")}</Text>
+                        </View>
+                        <View style={styles.reservedCardBadge}>
+                          <Ionicons name="bookmark" size={10} color="#FDE68A" />
+                        </View>
+                      </View>
+                    </Pressable>
+                  </Animated.View>
+                ))}
+              </ScrollView>
+            </View>
+          </Animated.View>
+        )}
+      </ScrollView>
+
+      <Modal visible={!!zoomImageUri} transparent animationType="fade" onRequestClose={() => setZoomImageUri(null)}>
+        <View style={styles.zoomOverlay}>
+          <Pressable onPress={() => setZoomImageUri(null)} style={styles.zoomCloseBtn}>
+            <Ionicons name="close" size={28} color="#FFF" />
+          </Pressable>
+          {zoomImageUri && (
+            <Image source={{ uri: zoomImageUri }} style={styles.zoomImage} contentFit="contain" />
+          )}
+        </View>
+      </Modal>
 
       <StoryViewer
         visible={showStoryViewer}
@@ -365,7 +469,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   menuContainer: {
-    flex: 1,
     paddingHorizontal: 20,
     paddingTop: 8,
     gap: 14,
@@ -425,5 +528,123 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0,0,0,0.55)",
     borderRadius: 16,
+  },
+  reservedSection: {
+    marginTop: 24,
+    marginHorizontal: 20,
+    borderRadius: 20,
+    overflow: "hidden",
+  },
+  reservedHeaderWrapper: {
+    height: 90,
+    overflow: "hidden",
+  },
+  reservedBgImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+  reservedBgOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  reservedHeaderContent: {
+    flex: 1,
+    alignItems: "center",
+    paddingHorizontal: 18,
+    gap: 14,
+  },
+  reservedIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(253,232,138,0.25)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  reservedTitle: {
+    fontSize: 16,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFFFFF",
+  },
+  reservedSubtitle: {
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255,255,255,0.7)",
+    marginTop: 2,
+  },
+  reservedScroll: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    gap: 10,
+  },
+  reservedCard: {
+    width: RESERVED_CARD_SIZE,
+    height: RESERVED_CARD_SIZE + 30,
+    borderRadius: 14,
+    overflow: "hidden",
+    borderWidth: 1,
+  },
+  reservedCardImage: {
+    width: "100%",
+    height: "100%",
+  },
+  reservedCardGradient: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "60%",
+  },
+  reservedCardInfo: {
+    position: "absolute",
+    bottom: 6,
+    left: 6,
+    right: 6,
+    gap: 2,
+  },
+  reservedCardSize: {
+    fontSize: 11,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#FFFFFF",
+  },
+  reservedCardOrder: {
+    fontSize: 10,
+    fontFamily: "Poppins_500Medium",
+    color: "rgba(255,255,255,0.75)",
+  },
+  reservedCardBadge: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "rgba(88,28,135,0.8)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  zoomOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.9)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  zoomImage: {
+    width: "90%",
+    height: "80%",
+  },
+  zoomCloseBtn: {
+    position: "absolute",
+    top: 60,
+    right: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 10,
   },
 });

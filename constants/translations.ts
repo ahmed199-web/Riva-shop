@@ -187,6 +187,10 @@ const translations = {
   receivedItemsManual: { ar: "عدد القطع المستلمة", en: "Received Items Count" },
   pinDate: { ar: "تاريخ التثبيت", en: "Pin Date" },
   salePrice: { ar: "السعر", en: "Price" },
+  latestReserved: { ar: "أحدث البضاعة المحجوزة", en: "Latest Reserved Products" },
+  latestReservedSubtitle: { ar: "اطلع على آخر المنتجات المحجوزة", en: "View the latest reserved products" },
+  noReserved: { ar: "لا توجد حجوزات حالياً", en: "No reservations yet" },
+  viewAll: { ar: "عرض الكل", en: "View All" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {
