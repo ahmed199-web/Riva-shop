@@ -13,6 +13,7 @@ import {
   TextInput,
   Alert,
   Share,
+  Linking,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -297,6 +298,12 @@ function AdminOrderCard({
             <Pressable onPress={() => copyText(item.customerPhone1)} style={styles.copyIcon}>
               <Ionicons name="copy-outline" size={14} color={colors.textSecondary} />
             </Pressable>
+            <Pressable onPress={() => Linking.openURL(`tel:${item.customerPhone1}`)} style={styles.copyIcon}>
+              <Ionicons name="call" size={14} color="#34D399" />
+            </Pressable>
+            <Pressable onPress={() => Linking.openURL(`https://wa.me/${item.customerPhone1.replace(/[^0-9]/g, "")}`)} style={styles.copyIcon}>
+              <Ionicons name="logo-whatsapp" size={14} color="#25D366" />
+            </Pressable>
           </View>
           {item.customerPhone2 ? (
             <View
@@ -320,6 +327,12 @@ function AdminOrderCard({
               </Text>
               <Pressable onPress={() => copyText(item.customerPhone2)} style={styles.copyIcon}>
                 <Ionicons name="copy-outline" size={14} color={colors.textSecondary} />
+              </Pressable>
+              <Pressable onPress={() => Linking.openURL(`tel:${item.customerPhone2}`)} style={styles.copyIcon}>
+                <Ionicons name="call" size={14} color="#34D399" />
+              </Pressable>
+              <Pressable onPress={() => Linking.openURL(`https://wa.me/${item.customerPhone2.replace(/[^0-9]/g, "")}`)} style={styles.copyIcon}>
+                <Ionicons name="logo-whatsapp" size={14} color="#25D366" />
               </Pressable>
             </View>
           ) : null}
@@ -607,7 +620,7 @@ export default function LatestOrdersScreen() {
 
   const filteredOrders = orders.filter(o => {
     const q = searchQuery.toLowerCase();
-    return !q || o.customerName.toLowerCase().includes(q) || o.customerProvince.toLowerCase().includes(q) || o.customerPhone1.includes(q) || String(o.orderNumber).includes(q);
+    return !q || o.customerName.toLowerCase().includes(q) || o.customerProvince.toLowerCase().includes(q) || o.customerArea.toLowerCase().includes(q) || o.customerPhone1.includes(q) || String(o.orderNumber).includes(q);
   });
 
   const checkAndShowWelcome = useCallback(async (userId: string) => {
