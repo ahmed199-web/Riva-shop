@@ -3226,13 +3226,6 @@ export default function LatestOrdersScreen() {
                 </Pressable>
               )}
               <Pressable
-                onPress={() => { haptic(); setActionsMenuVisible(false); if (actionsMenuOrder) handleSaveImages(actionsMenuOrder); }}
-                style={[styles.statusOptionBtn, { backgroundColor: colors.primary + "12", borderColor: colors.primary + "30" }]}
-              >
-                <Ionicons name="download-outline" size={22} color={colors.primary} />
-                <Text style={[styles.statusOptionText, { color: colors.primary, fontSize: 14 }]}>{t("saveProductImages", language)}</Text>
-              </Pressable>
-              <Pressable
                 onPress={() => { haptic(); if (actionsMenuOrder) handleReplaceItems(actionsMenuOrder); }}
                 style={[styles.statusOptionBtn, { backgroundColor: colors.warning + "12", borderColor: colors.warning + "30" }]}
               >
