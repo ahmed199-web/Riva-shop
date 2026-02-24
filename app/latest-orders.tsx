@@ -3623,33 +3623,6 @@ export default function LatestOrdersScreen() {
                   {orders.filter(o => o.status === "received").reduce((sum, o) => sum + o.totalItems, 0) * 500} {t("dinar", language)}
                 </Text>
               </View>
-              <Pressable
-                onPress={() => {
-                  haptic();
-                  Alert.alert(
-                    t("resetAccounting", language),
-                    t("resetAccountingConfirm", language),
-                    [
-                      { text: t("cancel", language), style: "cancel" },
-                      {
-                        text: t("yes", language),
-                        style: "destructive",
-                        onPress: async () => {
-                          const reset = orders.map(o => ({ ...o, status: "pending" as const, receivedItemCount: undefined }));
-                          setOrders(reset);
-                          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(reset));
-                          Alert.alert(t("accountingReset", language));
-                        },
-                      },
-                    ]
-                  );
-                }}
-                style={[styles.statusOptionBtn, { backgroundColor: colors.error + "12", borderColor: colors.error + "30", marginBottom: 16 }]}
-              >
-                <Ionicons name="refresh-outline" size={22} color={colors.error} />
-                <Text style={[styles.statusOptionText, { color: colors.error, fontSize: 14 }]}>{t("resetAccounting", language)}</Text>
-              </Pressable>
-
               {ORDER_CATEGORIES.map((cat) => {
                 const catOrders = orders.filter(o => o.orderType === cat.key);
                 const receivedOrders = catOrders.filter(o => o.status === "received");
@@ -3658,32 +3631,68 @@ export default function LatestOrdersScreen() {
                 const amount = receivedItems * 500;
 
                 return (
-                  <Pressable
-                    key={cat.key}
-                    onPress={() => { haptic(); setAccountingCategoryDetail(cat.key); setAccountingDetailStatus("received"); }}
-                    style={[styles.accountingCatCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-                  >
-                    <View style={[styles.accountingCatHeader, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-                      <View style={[styles.dashboardCardIcon, { backgroundColor: colors.primaryLight + "25", width: 44, height: 44, borderRadius: 14 }]}>
-                        <MaterialCommunityIcons name={cat.icon} size={22} color={colors.primary} />
+                  <View key={cat.key} style={[styles.accountingCatCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <Pressable
+                      onPress={() => { haptic(); setAccountingCategoryDetail(cat.key); setAccountingDetailStatus("received"); }}
+                    >
+                      <View style={[styles.accountingCatHeader, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                        <View style={[styles.dashboardCardIcon, { backgroundColor: colors.primaryLight + "25", width: 44, height: 44, borderRadius: 14 }]}>
+                          <MaterialCommunityIcons name={cat.icon} size={22} color={colors.primary} />
+                        </View>
+                        <View style={[styles.accountingCatInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                          <Text style={[styles.accountingCatTitle, { color: colors.text }]}>{t(cat.key as any, language)}</Text>
+                          <Text style={[styles.accountingCatAmount, { color: colors.success }]}>{amount} {t("dinar", language)}</Text>
+                        </View>
+                        <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={20} color={colors.textSecondary} />
                       </View>
-                      <View style={[styles.accountingCatInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
-                        <Text style={[styles.accountingCatTitle, { color: colors.text }]}>{t(cat.key as any, language)}</Text>
-                        <Text style={[styles.accountingCatAmount, { color: colors.success }]}>{amount} {t("dinar", language)}</Text>
+                      <View style={[styles.accountingCatStats, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                        <View style={[styles.accountingStatBadge, { backgroundColor: colors.success + "15" }]}>
+                          <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+                          <Text style={[styles.accountingStatText, { color: colors.success }]}>{receivedOrders.length} {t("received", language)}</Text>
+                        </View>
+                        <View style={[styles.accountingStatBadge, { backgroundColor: colors.error + "15" }]}>
+                          <Ionicons name="close-circle" size={14} color={colors.error} />
+                          <Text style={[styles.accountingStatText, { color: colors.error }]}>{cancelledOrders.length} {t("cancelled", language)}</Text>
+                        </View>
                       </View>
-                      <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={20} color={colors.textSecondary} />
-                    </View>
-                    <View style={[styles.accountingCatStats, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-                      <View style={[styles.accountingStatBadge, { backgroundColor: colors.success + "15" }]}>
-                        <Ionicons name="checkmark-circle" size={14} color={colors.success} />
-                        <Text style={[styles.accountingStatText, { color: colors.success }]}>{receivedOrders.length} {t("received", language)}</Text>
-                      </View>
-                      <View style={[styles.accountingStatBadge, { backgroundColor: colors.error + "15" }]}>
-                        <Ionicons name="close-circle" size={14} color={colors.error} />
-                        <Text style={[styles.accountingStatText, { color: colors.error }]}>{cancelledOrders.length} {t("cancelled", language)}</Text>
-                      </View>
-                    </View>
-                  </Pressable>
+                    </Pressable>
+                    {(receivedOrders.length > 0 || cancelledOrders.length > 0) && (
+                      <Pressable
+                        onPress={() => {
+                          haptic();
+                          Alert.alert(
+                            t("resetAccounting", language),
+                            isAr
+                              ? `هل تريد تصفير حساب ${t(cat.key as any, language)}؟`
+                              : `Reset accounting for ${t(cat.key as any, language)}?`,
+                            [
+                              { text: t("cancel", language), style: "cancel" },
+                              {
+                                text: t("yes", language),
+                                style: "destructive",
+                                onPress: async () => {
+                                  const reset = orders.map(o =>
+                                    o.orderType === cat.key
+                                      ? { ...o, status: "pending" as const, receivedItemCount: undefined }
+                                      : o
+                                  );
+                                  setOrders(reset);
+                                  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(reset));
+                                  Alert.alert(t("accountingReset", language));
+                                },
+                              },
+                            ]
+                          );
+                        }}
+                        style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8, marginTop: 4, borderTopWidth: 1, borderTopColor: colors.border }}
+                      >
+                        <Ionicons name="refresh-outline" size={16} color={colors.error} />
+                        <Text style={{ fontSize: 12, fontFamily: "Poppins_600SemiBold", color: colors.error }}>
+                          {t("resetAccounting", language)}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
                 );
               })}
             </ScrollView>
