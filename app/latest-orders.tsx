@@ -599,6 +599,7 @@ export default function LatestOrdersScreen() {
   const [saleImageUri, setSaleImageUri] = useState("");
   const [saleType, setSaleType] = useState("clothes");
   const [saleSize, setSaleSize] = useState("");
+  const [saleCustomSize, setSaleCustomSize] = useState("");
   const [salePrice, setSalePrice] = useState("");
   const [storyModalVisible, setStoryModalVisible] = useState(false);
   const [storyImageUri, setStoryImageUri] = useState("");
@@ -1083,7 +1084,7 @@ export default function LatestOrdersScreen() {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
       imageUri: saleImageUri,
       title: t(saleType as any, language),
-      size: saleSize,
+      size: saleSize === "غير ذلك" ? saleCustomSize || saleSize : saleSize,
       price: salePrice || "0",
     };
     try {
@@ -1096,6 +1097,7 @@ export default function LatestOrdersScreen() {
     setSaleImageUri("");
     setSaleType("clothes");
     setSaleSize("");
+    setSaleCustomSize("");
     setSalePrice("");
     Alert.alert(t("saleAdded", language));
   };
@@ -1660,6 +1662,7 @@ export default function LatestOrdersScreen() {
                 setSaleImageUri("");
                 setSaleType("clothes");
                 setSaleSize("");
+                setSaleCustomSize("");
                 setSaleModalVisible(true);
               }}
               style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
@@ -2904,12 +2907,46 @@ export default function LatestOrdersScreen() {
             <Text style={[styles.formLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
               {t("size", language)}
             </Text>
-            <TextInput
-              style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
-              value={saleSize}
-              onChangeText={setSaleSize}
-              placeholderTextColor={colors.textSecondary}
-            />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 4, paddingVertical: 2 }}
+            >
+              {SIZE_OPTIONS.map((sz) => (
+                <Pressable
+                  key={sz}
+                  onPress={() => {
+                    haptic();
+                    setSaleSize(sz);
+                  }}
+                  style={[
+                    styles.sizePill,
+                    {
+                      backgroundColor: saleSize === sz ? colors.primary : colors.card,
+                      borderColor: saleSize === sz ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.sizePillText,
+                      { color: saleSize === sz ? colors.textLight : colors.textSecondary },
+                    ]}
+                  >
+                    {sz}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            {saleSize === "غير ذلك" && (
+              <TextInput
+                style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left", marginTop: 8 }]}
+                value={saleCustomSize}
+                onChangeText={setSaleCustomSize}
+                placeholder={isAr ? "ادخل القياس" : "Enter size"}
+                placeholderTextColor={colors.textSecondary}
+              />
+            )}
 
             <Text style={[styles.formLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
               {t("salePrice", language)}
