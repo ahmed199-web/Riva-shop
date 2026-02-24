@@ -8,6 +8,7 @@ import {
   Dimensions,
   FlatList,
   Modal,
+  Linking,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
@@ -111,6 +112,35 @@ export default function ReservationsScreen() {
         </View>
       </LinearGradient>
 
+      <Animated.View entering={FadeInDown.delay(80).springify()}>
+        <Pressable
+          onPress={() => { haptic(); Linking.openURL("https://wa.me/9647783371599"); }}
+          style={styles.whatsappBanner}
+        >
+          <LinearGradient
+            colors={["#25D366", "#128C7E"]}
+            style={styles.whatsappBannerGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <View style={styles.whatsappBannerContent}>
+              <View style={styles.whatsappIconCircle}>
+                <Ionicons name="logo-whatsapp" size={22} color="#FFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.whatsappBannerTitle}>
+                  {isAr ? "للحجز والاستفسار راسلونا الان" : "Contact us now for booking & inquiries"}
+                </Text>
+                <Text style={styles.whatsappBannerSub}>
+                  مجموعة ريفا ⁞ Riva للتسوق
+                </Text>
+              </View>
+              <Ionicons name="arrow-forward-circle" size={24} color="rgba(255,255,255,0.8)" />
+            </View>
+          </LinearGradient>
+        </Pressable>
+      </Animated.View>
+
       <View style={[styles.countBadge, { backgroundColor: colors.primaryLight + "20" }]}>
         <Ionicons name="bookmark" size={16} color={colors.primary} />
         <Text style={[styles.countText, { color: colors.primary }]}>
@@ -175,6 +205,48 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: "Poppins_700Bold",
     color: "#FFF",
+  },
+  whatsappBanner: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 16,
+    overflow: "hidden",
+    shadowColor: "#25D366",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  whatsappBannerGradient: {
+    borderRadius: 16,
+  },
+  whatsappBannerContent: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  whatsappIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  whatsappBannerTitle: {
+    fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#FFF",
+    textAlign: "right",
+  },
+  whatsappBannerSub: {
+    fontSize: 11,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255,255,255,0.8)",
+    textAlign: "right",
+    marginTop: 2,
   },
   countBadge: {
     flexDirection: "row",
