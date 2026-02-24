@@ -23,9 +23,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const { width } = Dimensions.get("window");
 const RESERVED_KEY = "riva_reserved_products";
-const NUM_COLUMNS = 3;
-const CARD_GAP = 8;
-const CARD_SIZE = (width - 32 - (NUM_COLUMNS - 1) * CARD_GAP) / NUM_COLUMNS;
+const NUM_COLUMNS = 2;
+const CARD_GAP = 10;
+const CARD_SIZE = (width - 52) / 2;
 
 interface ReservedProduct {
   id: string;
@@ -88,7 +88,6 @@ export default function ReservationsScreen() {
           />
           <View style={styles.cardInfo}>
             {item.size ? <Text style={styles.cardSize} numberOfLines={1}>{item.size}</Text> : null}
-            <Text style={styles.cardOrder}>#{String(item.orderNumber || 0).padStart(3, "0")}</Text>
           </View>
         </View>
       </Pressable>
@@ -200,7 +199,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: CARD_SIZE,
-    height: CARD_SIZE + 20,
+    height: CARD_SIZE,
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
