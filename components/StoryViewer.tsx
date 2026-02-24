@@ -369,7 +369,7 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
           <View style={storyStyles.headerRow}>
             <View style={storyStyles.headerLeft}>
               <View style={storyStyles.headerAvatar}>
-                <Text style={storyStyles.headerAvatarText}>R</Text>
+                <Image source={require("@/assets/images/riva-logo.jpg")} style={{ width: 36, height: 36, borderRadius: 18 }} contentFit="cover" />
               </View>
               <View>
                 <Text style={storyStyles.headerName}>Riva Shop</Text>
@@ -435,10 +435,6 @@ export default function StoryViewer({ visible, onClose, initialIndex = 0 }: Stor
               </View>
             </View>
           )}
-          <Pressable onPress={handleAddStoryPress} style={storyStyles.addBtn}>
-            <Ionicons name="add-circle" size={28} color="#fff" />
-            <Text style={storyStyles.addBtnText}>{t("addStory", language)}</Text>
-          </Pressable>
         </View>
       </View>
 
