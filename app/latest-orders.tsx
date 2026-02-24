@@ -362,17 +362,17 @@ function AdminOrderCard({
                 {isAr ? "من" : "from"} {item.estimatedDeliveryMin} {isAr ? "الى" : "to"} {item.estimatedDeliveryMax}
               </Text>
             </View>
-            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row" }]}>
+            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row-reverse" }]}>
               <Ionicons name="information-circle-outline" size={15} color={colors.warning} />
-              <Text style={[styles.autoNoteInlineText, { color: colors.warning, textAlign: "left" }]}>
+              <Text style={[styles.autoNoteInlineText, { color: colors.warning, textAlign: "right" }]}>
                 {t("autoNote", language)}
               </Text>
             </View>
           </View>
         ) : (
-          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30", flexDirection: "row" }]}>
+          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30", flexDirection: "row-reverse" }]}>
             <Ionicons name="information-circle-outline" size={16} color={colors.warning} />
-            <Text style={[styles.autoNoteText, { color: colors.warning }]}>
+            <Text style={[styles.autoNoteText, { color: colors.warning, textAlign: "right" }]}>
               {t("autoNote", language)}
             </Text>
           </View>
