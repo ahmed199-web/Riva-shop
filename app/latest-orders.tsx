@@ -185,7 +185,7 @@ function AdminOrderCard({
               #{String(item.orderNumber || 0).padStart(3, "0")}
             </Text>
             {item.isReplacement && (
-              <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: colors.warning + "20", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, gap: 4 }}>
+              <View style={{ flexDirection: "row-reverse", alignItems: "center", backgroundColor: colors.warning + "20", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, gap: 4 }}>
                 <Ionicons name="swap-horizontal" size={12} color={colors.warning} />
                 <Text style={{ fontSize: 10, fontFamily: "Poppins_600SemiBold", color: colors.warning }}>
                   {t("replacementOrder", language)} ({item.replacedItemCount} {t("replacedItems", language)})
@@ -353,26 +353,26 @@ function AdminOrderCard({
 
         {(item.estimatedDeliveryMin && item.estimatedDeliveryMax) ? (
           <View style={[styles.deliveryDateBox, { backgroundColor: colors.info + "12", borderColor: colors.info + "30" }]}>
-            <View style={[styles.deliveryDateRow, { flexDirection: "row", flexWrap: "nowrap" }]}>
+            <View style={[styles.deliveryDateRow, { flexDirection: "row-reverse", flexWrap: "nowrap" }]}>
               <Ionicons name="calendar-outline" size={16} color={colors.info} />
-              <Text style={[styles.deliveryDateLabel, { color: colors.info }]} numberOfLines={1}>
+              <Text style={[styles.deliveryDateLabel, { color: colors.info, textAlign: "right" }]} numberOfLines={1}>
                 {t("estimatedDelivery", language)}
               </Text>
-              <Text style={[styles.deliveryDateLabel, { color: colors.info, fontSize: 12 }]} numberOfLines={1}>
+              <Text style={[styles.deliveryDateLabel, { color: colors.info, fontSize: 12, textAlign: "right" }]} numberOfLines={1}>
                 {isAr ? "من" : "from"} {item.estimatedDeliveryMin} {isAr ? "الى" : "to"} {item.estimatedDeliveryMax}
               </Text>
             </View>
-            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row" }]}>
+            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row-reverse" }]}>
               <Ionicons name="information-circle-outline" size={15} color={colors.warning} />
-              <Text style={[styles.autoNoteInlineText, { color: colors.warning, textAlign: "left" }]}>
+              <Text style={[styles.autoNoteInlineText, { color: colors.warning, textAlign: "right" }]}>
                 {t("autoNote", language)}
               </Text>
             </View>
           </View>
         ) : (
-          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30", flexDirection: "row" }]}>
+          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30", flexDirection: "row-reverse" }]}>
             <Ionicons name="information-circle-outline" size={16} color={colors.warning} />
-            <Text style={[styles.autoNoteText, { color: colors.warning, textAlign: "left" }]}>
+            <Text style={[styles.autoNoteText, { color: colors.warning, textAlign: "right" }]}>
               {t("autoNote", language)}
             </Text>
           </View>
@@ -466,9 +466,9 @@ function AdminOrderCard({
           </View>
         </View>
 
-        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row" }]}>
+        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row-reverse" }]}>
           <Ionicons name="pin-outline" size={18} color={colors.primary} />
-          <Text style={[styles.pinDateLabel, { color: colors.textSecondary, fontSize: 15 }]}>{t("pinDate", language)}</Text>
+          <Text style={[styles.pinDateLabel, { color: colors.textSecondary, fontSize: 15, textAlign: "right" }]}>{t("pinDate", language)}</Text>
           <Text style={[styles.pinDateValue, { color: colors.primary }]}>{item.date}</Text>
         </View>
 
