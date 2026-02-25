@@ -634,11 +634,24 @@ export default function LatestOrdersScreen() {
   const [receivedItemCount, setReceivedItemCount] = useState(0);
   const [cancelDirectSaleVisible, setCancelDirectSaleVisible] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState<FullOrder | null>(null);
+  const [sortByTracking, setSortByTracking] = useState(false);
 
-  const filteredOrders = orders.filter(o => {
+  const filteredOrders = (() => {
     const q = searchQuery.toLowerCase();
-    return !q || o.customerName.toLowerCase().includes(q) || o.customerProvince.toLowerCase().includes(q) || o.customerArea.toLowerCase().includes(q) || o.customerPhone1.includes(q) || String(o.orderNumber).includes(q);
-  });
+    let result = orders.filter(o =>
+      !q || o.customerName.toLowerCase().includes(q) || o.customerProvince.toLowerCase().includes(q) || o.customerArea.toLowerCase().includes(q) || o.customerPhone1.includes(q) || String(o.orderNumber).includes(q)
+    );
+    if (sortByTracking) {
+      result = [...result].sort((a, b) => {
+        const aNum = a.trackingNumber || "";
+        const bNum = b.trackingNumber || "";
+        if (aNum && !bNum) return -1;
+        if (!aNum && bNum) return 1;
+        return aNum.localeCompare(bNum);
+      });
+    }
+    return result;
+  })();
 
   const checkAndShowWelcome = useCallback(async (userId: string) => {
     try {
@@ -1798,20 +1811,35 @@ export default function LatestOrdersScreen() {
             </View>
           </LinearGradient>
 
-          <View style={[styles.searchBarContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="search-outline" size={20} color={colors.textSecondary} />
-            <TextInput
-              style={[styles.searchBarInput, { color: colors.text, textAlign: isAr ? "right" : "left" }]}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder={t("searchOrders", language)}
-              placeholderTextColor={colors.textSecondary}
-            />
-            {searchQuery ? (
-              <Pressable onPress={() => setSearchQuery("")}>
-                <Ionicons name="close-circle" size={20} color={colors.textSecondary} />
-              </Pressable>
-            ) : null}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, marginTop: 12 }}>
+            <View style={[styles.searchBarContainer, { backgroundColor: colors.card, borderColor: colors.border, flex: 1, marginHorizontal: 0, marginTop: 0 }]}>
+              <Ionicons name="search-outline" size={20} color={colors.textSecondary} />
+              <TextInput
+                style={[styles.searchBarInput, { color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder={t("searchOrders", language)}
+                placeholderTextColor={colors.textSecondary}
+              />
+              {searchQuery ? (
+                <Pressable onPress={() => setSearchQuery("")}>
+                  <Ionicons name="close-circle" size={20} color={colors.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+            <Pressable
+              onPress={() => { haptic(); setSortByTracking(prev => !prev); }}
+              style={[
+                styles.sortTrackingBtn,
+                {
+                  backgroundColor: sortByTracking ? colors.primary : colors.card,
+                  borderColor: sortByTracking ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Ionicons name="barcode-outline" size={20} color={sortByTracking ? colors.textLight : colors.textSecondary} />
+              <Ionicons name="swap-vertical" size={16} color={sortByTracking ? colors.textLight : colors.textSecondary} />
+            </Pressable>
           </View>
 
           <FlatList
@@ -4486,6 +4514,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Poppins_400Regular",
     height: 48,
+  },
+  sortTrackingBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 2,
   },
   estimatedBadge: {
     flexDirection: "row",
