@@ -34,17 +34,22 @@ Preferred communication style: Simple, everyday language.
 ### Backend (Express.js)
 - **Runtime**: Node.js with TypeScript (compiled via `tsx` in dev, `esbuild` for production builds)
 - **Server**: Express 5 with a custom CORS setup that dynamically allows Replit domains and localhost origins
-- **API Pattern**: Routes registered in `server/routes.ts`, prefixed with `/api`. Currently minimal — the route file creates an HTTP server but has no application routes defined yet
-- **Storage Layer**: Abstracted via `IStorage` interface in `server/storage.ts`. Currently uses `MemStorage` (in-memory Map), but the interface is designed to be swapped for database-backed storage
+- **API Pattern**: Routes registered in `server/routes.ts`, prefixed with `/api`. Active routes:
+  - `POST /api/backup` — Save device data backup to PostgreSQL
+  - `GET /api/backup/:deviceId` — Restore data backup from PostgreSQL
+  - `GET /api/health` — Health check endpoint
+- **Storage Layer**: Abstracted via `IStorage` interface in `server/storage.ts`. Uses `MemStorage` for user auth; PostgreSQL (`server/db.ts`) for data backups
 - **Static Serving**: In production, the server serves the Expo web build from a `dist/` directory. A landing page template exists at `server/templates/landing-page.html`
 
 ### Database
 - **ORM**: Drizzle ORM configured for PostgreSQL
-- **Schema**: Defined in `shared/schema.ts` — currently has a `users` table with `id` (UUID), `username`, and `password` fields
+- **Schema**: Defined in `shared/schema.ts` — tables: `users` (UUID id, username, password) and `data_backups` (serial id, deviceId, data JSON, timestamps)
 - **Validation**: `drizzle-zod` generates Zod schemas from Drizzle table definitions for insert validation
 - **Migrations**: Drizzle Kit configured to output migrations to `./migrations` directory. Use `npm run db:push` to push schema changes
 - **Connection**: Requires `DATABASE_URL` environment variable for PostgreSQL connection
-- **Note**: The storage layer currently uses in-memory storage (`MemStorage`), not the database. The database infrastructure is set up but not yet wired into the routes
+- **Security**: Staff passwords are hashed using SHA-256 (expo-crypto) before storage. Input sanitization applied to customer data. Phone number and price validation enforced.
+- **Data Backup**: Device-based backup/restore system stores all app data (orders, direct sales, reserved products, staff) to PostgreSQL via `/api/backup` endpoint. Accessible from staff management panel (admin only).
+- **Utilities**: `utils/hash.ts` provides `hashPassword`, `sanitizeInput`, `validatePhoneNumber`, `validatePrice` helper functions
 
 ### Shared Code
 - The `shared/` directory contains code shared between frontend and backend (schema definitions, types)

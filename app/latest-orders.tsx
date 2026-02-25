@@ -31,6 +31,8 @@ import { useStories, StoryCategory } from "@/contexts/StoryContext";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import * as MediaLibrary from "expo-media-library";
+import * as Crypto from "expo-crypto";
+import { sanitizeInput, validatePhoneNumber, validatePrice } from "@/utils/hash";
 
 const { width } = Dimensions.get("window");
 const CARD_WIDTH = (width - 52) / 2;
@@ -49,6 +51,13 @@ const PLATFORM_OPTIONS = [
   { key: "whatsapp", icon: "logo-whatsapp" as const, label: "whatsapp" },
   { key: "tiktok", icon: "logo-tiktok" as const, label: "tiktok" },
 ];
+
+const hashPassword = async (password: string): Promise<string> => {
+  return await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    password + "riva_salt_2024"
+  );
+};
 
 interface StaffMember {
   id: string;
@@ -692,10 +701,15 @@ export default function LatestOrdersScreen() {
       setLoginError(t("fillRequired", language));
       return;
     }
+    if (setupPassword.trim().length < 4) {
+      setLoginError(language === "ar" ? "كلمة المرور يجب ان تكون 4 حروف على الأقل" : "Password must be at least 4 characters");
+      return;
+    }
+    const hashedPwd = await hashPassword(setupPassword);
     const admin: StaffMember = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-      username: setupUsername.trim(),
-      password: setupPassword,
+      username: sanitizeInput(setupUsername.trim()),
+      password: hashedPwd,
       isAdmin: true,
     };
     const updated = [admin];
@@ -711,12 +725,20 @@ export default function LatestOrdersScreen() {
   const handleLogin = async () => {
     haptic();
     const field = loginField.trim().toLowerCase();
+    const hashedPwd = await hashPassword(loginPassword);
     const found = staffMembers.find(
       (s) =>
         s.username.toLowerCase() === field &&
-        s.password === loginPassword
+        (s.password === hashedPwd || s.password === loginPassword)
     );
     if (found) {
+      if (found.password === loginPassword) {
+        const updatedStaff = staffMembers.map(s =>
+          s.id === found.id ? { ...s, password: hashedPwd } : s
+        );
+        setStaffMembers(updatedStaff);
+        await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updatedStaff));
+      }
       setCurrentUser(found);
       await AsyncStorage.setItem(LOGGED_IN_KEY, found.id);
       setLoginError("");
@@ -743,6 +765,10 @@ export default function LatestOrdersScreen() {
       Alert.alert(t("fillRequired", language));
       return;
     }
+    if (newStaffPassword.trim().length < 4) {
+      Alert.alert(language === "ar" ? "كلمة المرور يجب ان تكون 4 حروف على الأقل" : "Password must be at least 4 characters");
+      return;
+    }
     const exists = staffMembers.find(
       (s) => s.username.toLowerCase() === newStaffUsername.trim().toLowerCase()
     );
@@ -750,10 +776,11 @@ export default function LatestOrdersScreen() {
       Alert.alert(t("staffExists", language));
       return;
     }
+    const hashedPwd = await hashPassword(newStaffPassword);
     const newStaff: StaffMember = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-      username: newStaffUsername.trim(),
-      password: newStaffPassword,
+      username: sanitizeInput(newStaffUsername.trim()),
+      password: hashedPwd,
       isAdmin: false,
     };
     const updated = [...staffMembers, newStaff];
@@ -771,6 +798,113 @@ export default function LatestOrdersScreen() {
     setStaffMembers(updated);
     await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
     Alert.alert(t("staffRemoved", language));
+  };
+
+  const getDeviceId = async (): Promise<string> => {
+    let deviceId = await AsyncStorage.getItem("riva_device_id");
+    if (!deviceId) {
+      deviceId = Crypto.randomUUID();
+      await AsyncStorage.setItem("riva_device_id", deviceId);
+    }
+    return deviceId;
+  };
+
+  const getApiBase = () => {
+    return Platform.OS === "web"
+      ? ""
+      : `https://${process.env.EXPO_PUBLIC_DOMAIN || ""}`;
+  };
+
+  const getDeviceToken = async (deviceId: string): Promise<string> => {
+    let token = await AsyncStorage.getItem("riva_device_token");
+    if (!token) {
+      const response = await fetch(`${getApiBase()}/api/device-token/${deviceId}`);
+      const result = await response.json();
+      token = result.token;
+      if (token) await AsyncStorage.setItem("riva_device_token", token);
+    }
+    return token || "";
+  };
+
+  const handleBackupData = async () => {
+    haptic();
+    try {
+      const deviceId = await getDeviceId();
+      const token = await getDeviceToken(deviceId);
+      const ordersData = await AsyncStorage.getItem(STORAGE_KEY);
+      const salesData = await AsyncStorage.getItem("riva_direct_sales");
+      const reservedData = await AsyncStorage.getItem("riva_reserved_products");
+      const staffData = await AsyncStorage.getItem(STAFF_STORAGE_KEY);
+
+      const response = await fetch(`${getApiBase()}/api/backup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          deviceId,
+          token,
+          orders: ordersData ? JSON.parse(ordersData) : [],
+          directSales: salesData ? JSON.parse(salesData) : [],
+          reservedProducts: reservedData ? JSON.parse(reservedData) : [],
+          staffMembers: staffData ? JSON.parse(staffData) : [],
+        }),
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        Alert.alert(language === "ar" ? "تم النسخ الاحتياطي بنجاح" : "Backup successful");
+      } else {
+        Alert.alert(language === "ar" ? "فشل النسخ الاحتياطي" : "Backup failed");
+      }
+    } catch (error) {
+      Alert.alert(language === "ar" ? "فشل النسخ الاحتياطي - تحقق من الاتصال" : "Backup failed - check connection");
+    }
+  };
+
+  const handleRestoreData = async () => {
+    haptic();
+    Alert.alert(
+      language === "ar" ? "استعادة البيانات" : "Restore Data",
+      language === "ar" ? "سيتم استبدال جميع البيانات الحالية بالنسخة الاحتياطية. هل تريد المتابعة؟" : "All current data will be replaced with the backup. Continue?",
+      [
+        { text: language === "ar" ? "إلغاء" : "Cancel", style: "cancel" },
+        {
+          text: language === "ar" ? "استعادة" : "Restore",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              const deviceId = await getDeviceId();
+              const token = await getDeviceToken(deviceId);
+              const response = await fetch(`${getApiBase()}/api/backup/${deviceId}`, {
+                headers: { "x-device-token": token },
+              });
+              const result = await response.json();
+
+              if (result.success && result.data) {
+                if (result.data.orders) {
+                  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(result.data.orders));
+                  setOrders(result.data.orders);
+                }
+                if (result.data.directSales) {
+                  await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(result.data.directSales));
+                }
+                if (result.data.reservedProducts) {
+                  await AsyncStorage.setItem("riva_reserved_products", JSON.stringify(result.data.reservedProducts));
+                }
+                if (result.data.staffMembers) {
+                  await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(result.data.staffMembers));
+                  setStaffMembers(result.data.staffMembers);
+                }
+                Alert.alert(language === "ar" ? "تم استعادة البيانات بنجاح" : "Data restored successfully");
+              } else {
+                Alert.alert(language === "ar" ? "لا توجد نسخة احتياطية" : "No backup found");
+              }
+            } catch (error) {
+              Alert.alert(language === "ar" ? "فشل الاستعادة - تحقق من الاتصال" : "Restore failed - check connection");
+            }
+          },
+        },
+      ]
+    );
   };
 
   const [formOrderType, setFormOrderType] = useState("clothes");
@@ -915,6 +1049,14 @@ export default function LatestOrdersScreen() {
       Alert.alert(t("fillRequired", language));
       return;
     }
+    if (!validatePhoneNumber(formPhone1.trim())) {
+      Alert.alert(language === "ar" ? "رقم الهاتف غير صحيح" : "Invalid phone number");
+      return;
+    }
+    if (formPhone2.trim() && !validatePhoneNumber(formPhone2.trim())) {
+      Alert.alert(language === "ar" ? "رقم الهاتف الثاني غير صحيح" : "Invalid second phone number");
+      return;
+    }
     if (formProducts.length === 0) {
       Alert.alert(language === "ar" ? "يجب إضافة منتج واحد على الأقل مع صورة" : "Add at least one product with image");
       return;
@@ -922,6 +1064,11 @@ export default function LatestOrdersScreen() {
     const invalidProduct = formProducts.find(p => !p.imageUri || !p.size || p.price <= 0);
     if (invalidProduct) {
       Alert.alert(language === "ar" ? "يجب إضافة صورة وقياس وسعر لكل منتج" : "Each product must have image, size, and price");
+      return;
+    }
+    const invalidPrice = formProducts.find(p => !validatePrice(p.price));
+    if (invalidPrice) {
+      Alert.alert(language === "ar" ? "السعر غير صحيح" : "Invalid price");
       return;
     }
 
@@ -951,10 +1098,10 @@ export default function LatestOrdersScreen() {
         id: editingOrderId,
         orderNumber: existingOrder?.orderNumber || 0,
         orderType: formOrderType,
-        customerName: formCustomerName.trim(),
-        customerProvince: formProvince.trim(),
-        customerArea: formArea.trim(),
-        nearestPoint: formNearestPoint.trim() || undefined,
+        customerName: sanitizeInput(formCustomerName),
+        customerProvince: sanitizeInput(formProvince),
+        customerArea: sanitizeInput(formArea),
+        nearestPoint: formNearestPoint.trim() ? sanitizeInput(formNearestPoint) : undefined,
         customerPhone1: formPhone1.trim(),
         customerPhone2: formPhone2.trim(),
         products: finalProducts,
@@ -988,10 +1135,10 @@ export default function LatestOrdersScreen() {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
       orderNumber: seq,
       orderType: formOrderType,
-      customerName: formCustomerName.trim(),
-      customerProvince: formProvince.trim(),
-      customerArea: formArea.trim(),
-      nearestPoint: formNearestPoint.trim() || undefined,
+      customerName: sanitizeInput(formCustomerName),
+      customerProvince: sanitizeInput(formProvince),
+      customerArea: sanitizeInput(formArea),
+      nearestPoint: formNearestPoint.trim() ? sanitizeInput(formNearestPoint) : undefined,
       customerPhone1: formPhone1.trim(),
       customerPhone2: formPhone2.trim(),
       products: finalProducts,
@@ -2813,6 +2960,32 @@ export default function LatestOrdersScreen() {
                   {t("addStaff", language)}
                 </Text>
               </Pressable>
+            )}
+
+            {currentUser?.isAdmin && (
+              <View style={{ marginTop: 24, gap: 10 }}>
+                <Text style={{ fontSize: 16, fontFamily: "Poppins_600SemiBold", color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 4 }}>
+                  {isAr ? "النسخ الاحتياطي" : "Data Backup"}
+                </Text>
+                <Pressable
+                  onPress={handleBackupData}
+                  style={[styles.addStaffButton, { borderColor: colors.success, backgroundColor: colors.success + "15" }]}
+                >
+                  <Ionicons name="cloud-upload-outline" size={20} color={colors.success} />
+                  <Text style={[styles.addProductButtonText, { color: colors.success }]}>
+                    {isAr ? "نسخ احتياطي للبيانات" : "Backup Data"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleRestoreData}
+                  style={[styles.addStaffButton, { borderColor: colors.info, backgroundColor: colors.info + "15" }]}
+                >
+                  <Ionicons name="cloud-download-outline" size={20} color={colors.info} />
+                  <Text style={[styles.addProductButtonText, { color: colors.info }]}>
+                    {isAr ? "استعادة البيانات" : "Restore Data"}
+                  </Text>
+                </Pressable>
+              </View>
             )}
           </ScrollView>
         </View>

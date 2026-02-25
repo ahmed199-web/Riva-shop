@@ -140,6 +140,20 @@ export default function DirectSalesScreen() {
     );
   };
 
+  const shareViaWhatsApp = (item: SaleItem) => {
+    haptic();
+    const lines: string[] = [];
+    lines.push(isAr ? "🛍️ منتج من Riva" : "🛍️ Product from Riva");
+    if (item.title) lines.push(`${isAr ? "الصنف" : "Category"}: ${item.title}`);
+    if (item.size) lines.push(`${t("size", language)}: ${item.size}`);
+    if (item.price) lines.push(`${t("price", language)}: ${item.price}`);
+    lines.push("");
+    lines.push(isAr ? "للطلب تواصل معنا عبر واتساب" : "Contact us on WhatsApp to order");
+    lines.push("https://wa.me/9647783371599");
+    const message = encodeURIComponent(lines.join("\n"));
+    Linking.openURL(`https://wa.me/?text=${message}`);
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
@@ -307,13 +321,16 @@ export default function DirectSalesScreen() {
                         <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
                           <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
                         </Pressable>
-                        {item.size ? (
-                          <View style={styles.cardInfo}>
-                            <Text style={[styles.cardSize, { color: colors.textSecondary }]} numberOfLines={1}>
+                        <View style={styles.cardInfo}>
+                          {item.size ? (
+                            <Text style={[styles.cardSize, { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
                               {t("size", language)}: {item.size}
                             </Text>
-                          </View>
-                        ) : null}
+                          ) : <View style={{ flex: 1 }} />}
+                          <Pressable onPress={() => shareViaWhatsApp(item)} style={styles.shareBtn}>
+                            <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
+                          </Pressable>
+                        </View>
                       </View>
                     </Animated.View>
                   ))}
@@ -330,13 +347,16 @@ export default function DirectSalesScreen() {
                   <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
                     <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
                   </Pressable>
-                  {item.size ? (
-                    <View style={styles.cardInfo}>
-                      <Text style={[styles.cardSize, { color: colors.textSecondary }]} numberOfLines={1}>
+                  <View style={styles.cardInfo}>
+                    {item.size ? (
+                      <Text style={[styles.cardSize, { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
                         {t("size", language)}: {item.size}
                       </Text>
-                    </View>
-                  ) : null}
+                    ) : <View style={{ flex: 1 }} />}
+                    <Pressable onPress={() => shareViaWhatsApp(item)} style={styles.shareBtn}>
+                      <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
+                    </Pressable>
+                  </View>
                 </View>
               </Animated.View>
             ))}
@@ -567,6 +587,15 @@ const styles = StyleSheet.create({
   cardInfo: {
     padding: 10,
     gap: 2,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  shareBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
   },
   cardSize: {
     fontSize: 11,
