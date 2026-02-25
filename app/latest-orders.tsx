@@ -598,6 +598,7 @@ export default function LatestOrdersScreen() {
   const [saleSize, setSaleSize] = useState("");
   const [saleCustomSize, setSaleCustomSize] = useState("");
   const [salePrice, setSalePrice] = useState("");
+  const [existingSales, setExistingSales] = useState<{ id: string; imageUri: string; title: string; price: string; size?: string }[]>([]);
   const [storyModalVisible, setStoryModalVisible] = useState(false);
   const [storyImageUri, setStoryImageUri] = useState("");
   const [storyCategory, setStoryCategory] = useState<StoryCategory>("womens_clothing");
@@ -1059,6 +1060,21 @@ export default function LatestOrdersScreen() {
     { key: "public_post", icon: "earth-outline", iconSet: "ion", labelKey: "catPublicPost" },
   ];
 
+  const loadExistingSales = useCallback(async () => {
+    try {
+      const stored = await AsyncStorage.getItem("riva_direct_sales");
+      if (stored) setExistingSales(JSON.parse(stored));
+      else setExistingSales([]);
+    } catch { setExistingSales([]); }
+  }, []);
+
+  const deleteExistingSale = async (id: string) => {
+    haptic();
+    const updated = existingSales.filter(s => s.id !== id);
+    setExistingSales(updated);
+    await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(updated));
+  };
+
   const pickSaleImage = async () => {
     haptic();
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -1097,6 +1113,7 @@ export default function LatestOrdersScreen() {
     setSaleSize("");
     setSaleCustomSize("");
     setSalePrice("");
+    loadExistingSales();
     Alert.alert(t("saleAdded", language));
   };
 
@@ -1686,6 +1703,7 @@ export default function LatestOrdersScreen() {
                 setSaleType("clothes");
                 setSaleSize("");
                 setSaleCustomSize("");
+                loadExistingSales();
                 setSaleModalVisible(true);
               }}
               style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
@@ -3014,6 +3032,53 @@ export default function LatestOrdersScreen() {
                 {t("addDirectSale", language)}
               </Text>
             </Pressable>
+
+            {existingSales.length > 0 && (
+              <View style={{ marginTop: 24 }}>
+                <View style={[styles.invoiceCaptureDivider, { marginBottom: 16 }]} />
+                <Text style={[styles.sectionLabel, { color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 12 }]}>
+                  {t("directSales", language)} ({existingSales.length})
+                </Text>
+                <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 }}>
+                  {existingSales.map((sale) => {
+                    const cardW = (width - 72) / 3;
+                    return (
+                      <View key={sale.id} style={{ width: cardW, borderRadius: 12, overflow: "hidden", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+                        <Image source={{ uri: sale.imageUri }} style={{ width: cardW, height: cardW }} contentFit="cover" />
+                        <Pressable
+                          onPress={() => {
+                            haptic();
+                            Alert.alert(
+                              isAr ? "حذف المنتج" : "Delete Item",
+                              isAr ? "هل تريد حذف هذا المنتج من البيع المباشر؟" : "Delete this item from direct sales?",
+                              [
+                                { text: t("cancel", language), style: "cancel" },
+                                { text: t("delete", language), style: "destructive", onPress: () => deleteExistingSale(sale.id) },
+                              ]
+                            );
+                          }}
+                          style={{ position: "absolute", top: 4, left: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" }}
+                        >
+                          <Ionicons name="close" size={14} color="#FFF" />
+                        </Pressable>
+                        <View style={{ padding: 6, gap: 2 }}>
+                          {sale.size ? (
+                            <Text style={{ fontSize: 10, fontFamily: "Poppins_500Medium", color: colors.textSecondary, textAlign: "right" }} numberOfLines={1}>
+                              {sale.size}
+                            </Text>
+                          ) : null}
+                          {sale.price && sale.price !== "0" ? (
+                            <Text style={{ fontSize: 11, fontFamily: "Poppins_700Bold", color: colors.primary, textAlign: "right" }}>
+                              {sale.price} {t("dinar", language)}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
           </ScrollView>
         </View>
       </Modal>

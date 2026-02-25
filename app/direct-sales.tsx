@@ -307,19 +307,13 @@ export default function DirectSalesScreen() {
                         <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
                           <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
                         </Pressable>
-                        <Pressable onPress={() => deleteItem(item.id)} style={styles.deleteButton}>
-                          <Ionicons name="close" size={16} color={colors.error} />
-                        </Pressable>
-                        <View style={styles.cardInfo}>
-                          {item.size ? (
+                        {item.size ? (
+                          <View style={styles.cardInfo}>
                             <Text style={[styles.cardSize, { color: colors.textSecondary }]} numberOfLines={1}>
                               {t("size", language)}: {item.size}
                             </Text>
-                          ) : null}
-                          <Text style={[styles.cardPrice, { color: colors.primary }]}>
-                            {item.price && item.price !== "Contact for price" && item.price !== "0" ? `${item.price} ${t("dinar", language)}` : ""}
-                          </Text>
-                        </View>
+                          </View>
+                        ) : null}
                       </View>
                     </Animated.View>
                   ))}
@@ -336,19 +330,13 @@ export default function DirectSalesScreen() {
                   <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
                     <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
                   </Pressable>
-                  <Pressable onPress={() => deleteItem(item.id)} style={styles.deleteButton}>
-                    <Ionicons name="close" size={16} color={colors.error} />
-                  </Pressable>
-                  <View style={styles.cardInfo}>
-                    {item.size ? (
+                  {item.size ? (
+                    <View style={styles.cardInfo}>
                       <Text style={[styles.cardSize, { color: colors.textSecondary }]} numberOfLines={1}>
                         {t("size", language)}: {item.size}
                       </Text>
-                    ) : null}
-                    <Text style={[styles.cardPrice, { color: colors.primary }]}>
-                      {item.price && item.price !== "Contact for price" && item.price !== "0" ? `${item.price} ${t("dinar", language)}` : ""}
-                    </Text>
-                  </View>
+                    </View>
+                  ) : null}
                 </View>
               </Animated.View>
             ))}
