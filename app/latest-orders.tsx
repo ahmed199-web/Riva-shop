@@ -353,23 +353,26 @@ function AdminOrderCard({
 
         {(item.estimatedDeliveryMin && item.estimatedDeliveryMax) ? (
           <View style={[styles.deliveryDateBox, { backgroundColor: colors.info + "12", borderColor: colors.info + "30" }]}>
-            <View style={[styles.deliveryDateRow, { flexDirection: "row-reverse", flexWrap: "nowrap" }]}>
+            <View style={[styles.deliveryDateRow, { flexDirection: "row", flexWrap: "nowrap" }]}>
               <Ionicons name="calendar-outline" size={16} color={colors.info} />
               <Text style={[styles.deliveryDateLabel, { color: colors.info }]} numberOfLines={1}>
-                {t("estimatedDelivery", language)} {isAr ? "من" : "from"} {item.estimatedDeliveryMin} {isAr ? "الى" : "to"} {item.estimatedDeliveryMax}
+                {t("estimatedDelivery", language)}
+              </Text>
+              <Text style={[styles.deliveryDateLabel, { color: colors.info, fontSize: 12 }]} numberOfLines={1}>
+                {isAr ? "من" : "from"} {item.estimatedDeliveryMin} {isAr ? "الى" : "to"} {item.estimatedDeliveryMax}
               </Text>
             </View>
-            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row-reverse" }]}>
+            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row" }]}>
               <Ionicons name="information-circle-outline" size={15} color={colors.warning} />
-              <Text style={[styles.autoNoteInlineText, { color: colors.warning, textAlign: "right" }]}>
+              <Text style={[styles.autoNoteInlineText, { color: colors.warning, textAlign: "left" }]}>
                 {t("autoNote", language)}
               </Text>
             </View>
           </View>
         ) : (
-          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30", flexDirection: "row-reverse" }]}>
+          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30", flexDirection: "row" }]}>
             <Ionicons name="information-circle-outline" size={16} color={colors.warning} />
-            <Text style={[styles.autoNoteText, { color: colors.warning, textAlign: "right" }]}>
+            <Text style={[styles.autoNoteText, { color: colors.warning, textAlign: "left" }]}>
               {t("autoNote", language)}
             </Text>
           </View>
@@ -463,10 +466,10 @@ function AdminOrderCard({
           </View>
         </View>
 
-        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row-reverse" }]}>
+        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row" }]}>
           <Ionicons name="pin-outline" size={18} color={colors.primary} />
-          <Text style={[styles.pinDateLabel, { color: colors.textSecondary, textAlign: "right" }]}>{t("pinDate", language)}</Text>
-          <Text style={[styles.pinDateValue, { color: colors.primary, textAlign: "right" }]}>{item.date}</Text>
+          <Text style={[styles.pinDateLabel, { color: colors.textSecondary, fontSize: 15 }]}>{t("pinDate", language)}</Text>
+          <Text style={[styles.pinDateValue, { color: colors.primary }]}>{item.date}</Text>
         </View>
 
         {item.trackingNumber ? (
@@ -598,7 +601,12 @@ export default function LatestOrdersScreen() {
   const [saleSize, setSaleSize] = useState("");
   const [saleCustomSize, setSaleCustomSize] = useState("");
   const [salePrice, setSalePrice] = useState("");
-  const [existingSales, setExistingSales] = useState<{ id: string; imageUri: string; title: string; price: string; size?: string }[]>([]);
+  const [existingSales, setExistingSales] = useState<{ id: string; imageUri: string; title: string; price: string; size?: string; quantity?: number }[]>([]);
+  const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
+  const [editSalePrice, setEditSalePrice] = useState("");
+  const [editSaleSize, setEditSaleSize] = useState("");
+  const [editSaleCustomSize, setEditSaleCustomSize] = useState("");
+  const [editSaleQuantity, setEditSaleQuantity] = useState(1);
   const [storyModalVisible, setStoryModalVisible] = useState(false);
   const [storyImageUri, setStoryImageUri] = useState("");
   const [storyCategory, setStoryCategory] = useState<StoryCategory>("womens_clothing");
@@ -606,7 +614,6 @@ export default function LatestOrdersScreen() {
 
   const [showWelcome, setShowWelcome] = useState(false);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
-  const [savedOrder, setSavedOrder] = useState<FullOrder | null>(null);
   const [ordersPageVisible, setOrdersPageVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
@@ -2043,74 +2050,6 @@ export default function LatestOrdersScreen() {
         </View>
       </Modal>
 
-      <Modal
-        visible={savedOrder !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSavedOrder(null)}
-      >
-        <View style={styles.deleteOverlay}>
-          <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-              <Text style={[styles.summaryTitle, { color: colors.primary }]}>
-                {t("orderSummary", language)}
-              </Text>
-              {savedOrder && (
-                <>
-                  <Text style={[styles.summaryOrderNum, { color: colors.text }]}>
-                    #{String(savedOrder.orderNumber || 0).padStart(3, "0")}
-                  </Text>
-                  <View style={[styles.summaryRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-                    <Ionicons name="person-outline" size={16} color={colors.textSecondary} />
-                    <Text style={[styles.summaryText, { color: colors.text }]}>{savedOrder.customerName}</Text>
-                  </View>
-                  <View style={[styles.summaryRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-                    <Ionicons name="location-outline" size={16} color={colors.textSecondary} />
-                    <Text style={[styles.summaryText, { color: colors.text }]}>{savedOrder.customerProvince} - {savedOrder.customerArea}</Text>
-                  </View>
-                  <View style={[styles.summaryRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-                    <Ionicons name="call-outline" size={16} color={colors.textSecondary} />
-                    <Text style={[styles.summaryText, { color: colors.text }]}>{savedOrder.customerPhone1}</Text>
-                  </View>
-                  {savedOrder.products.map((p, i) => (
-                    <View key={p.id} style={[styles.summaryProductRow, { borderColor: colors.border }]}>
-                      <Text style={[styles.summaryText, { color: colors.text }]}>
-                        {t("size", language)}: {p.size === "غير ذلك" ? p.customSize || p.size : p.size} | {t("price", language)}: {p.price} | x{p.quantity}
-                      </Text>
-                    </View>
-                  ))}
-                  <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-                    <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("deliveryFee", language)}:</Text>
-                    <Text style={[styles.summaryTotalValue, { color: colors.primary }]}>{savedOrder.deliveryFee || 0}</Text>
-                  </View>
-                  <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-                    <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("totalCost", language)}:</Text>
-                    <Text style={[styles.summaryTotalValue, { color: colors.primary }]}>{savedOrder.totalCost}</Text>
-                  </View>
-                </>
-              )}
-            </ScrollView>
-            <View style={[styles.summaryActions, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-              <Pressable
-                onPress={() => {
-                  haptic();
-                  setSavedOrder(null);
-                }}
-                style={[styles.summaryActionBtn, { backgroundColor: colors.border }]}
-              >
-                <Text style={[styles.summaryActionText, { color: colors.text }]}>{t("close", language)}</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => savedOrder && shareOrderText(savedOrder)}
-                style={[styles.summaryActionBtn, { backgroundColor: colors.primary }]}
-              >
-                <Ionicons name="share-outline" size={18} color={colors.textLight} />
-                <Text style={[styles.summaryActionText, { color: colors.textLight }]}>{t("shareOrder", language)}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       <Modal
         visible={modalVisible}
@@ -3758,6 +3697,36 @@ export default function LatestOrdersScreen() {
                   {orders.filter(o => o.status === "received").reduce((sum, o) => sum + o.totalItems, 0) * 500} {t("dinar", language)}
                 </Text>
               </View>
+              {orders.some(o => o.status === "received" || o.status === "cancelled") && (
+                <Pressable
+                  onPress={() => {
+                    haptic();
+                    Alert.alert(
+                      t("resetAccounting", language),
+                      isAr ? "هل تريد تصفير جميع التحاسبات؟" : "Reset all accounting to zero?",
+                      [
+                        { text: t("cancel", language), style: "cancel" },
+                        {
+                          text: t("yes", language),
+                          style: "destructive",
+                          onPress: async () => {
+                            const reset = orders.map(o => ({ ...o, status: "pending" as const, receivedItemCount: undefined }));
+                            setOrders(reset);
+                            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(reset));
+                            Alert.alert(t("accountingReset", language));
+                          },
+                        },
+                      ]
+                    );
+                  }}
+                  style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 12, marginBottom: 8, borderRadius: 12, backgroundColor: colors.error + "12", borderWidth: 1, borderColor: colors.error + "30" }}
+                >
+                  <Ionicons name="refresh-outline" size={18} color={colors.error} />
+                  <Text style={{ fontSize: 14, fontFamily: "Poppins_600SemiBold", color: colors.error }}>
+                    {isAr ? "تصفير جميع التحاسبات" : "Reset All Accounting"}
+                  </Text>
+                </Pressable>
+              )}
               {ORDER_CATEGORIES.map((cat) => {
                 const catOrders = orders.filter(o => o.orderType === cat.key);
                 const receivedOrders = catOrders.filter(o => o.status === "received");
@@ -5032,14 +5001,15 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   replaceInput: {
-    height: 40,
+    height: 44,
     borderWidth: 1,
     borderRadius: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 0,
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: "Poppins_500Medium",
     textAlignVertical: "center",
+    textAlign: "right",
   },
   sizeChip: {
     paddingHorizontal: 10,
