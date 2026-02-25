@@ -631,6 +631,8 @@ export default function LatestOrdersScreen() {
   const [receivedItemCount, setReceivedItemCount] = useState(0);
   const [cancelDirectSaleVisible, setCancelDirectSaleVisible] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState<FullOrder | null>(null);
+  const [shipmentModalVisible, setShipmentModalVisible] = useState(false);
+  const [selectedShipment, setSelectedShipment] = useState<string | null>(null);
 
   const filteredOrders = orders.filter(o => {
     const q = searchQuery.toLowerCase();
@@ -1749,6 +1751,30 @@ export default function LatestOrdersScreen() {
                 </Text>
                 <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
                   {t("accountingDesc", language)}
+                </Text>
+              </View>
+              <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
+            </Pressable>
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(600).springify()}>
+            <Pressable
+              onPress={() => {
+                haptic();
+                setShipmentModalVisible(true);
+                setSelectedShipment(null);
+              }}
+              style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
+            >
+              <View style={[styles.dashboardCardIcon, { backgroundColor: colors.info + "25" }]}>
+                <Ionicons name="airplane-outline" size={28} color={colors.info} />
+              </View>
+              <View style={[styles.dashboardCardContent, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                <Text style={[styles.dashboardCardTitle, { color: colors.text }]}>
+                  {t("shipmentClassification", language)}
+                </Text>
+                <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
+                  {t("shipmentClassificationDesc", language)}
                 </Text>
               </View>
               <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
@@ -3730,6 +3756,145 @@ export default function LatestOrdersScreen() {
                 }
               />
             </View>
+          )}
+        </View>
+      </Modal>
+
+      <Modal
+        visible={shipmentModalVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => { setShipmentModalVisible(false); setSelectedShipment(null); }}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <LinearGradient
+            colors={[colors.gradientStart, colors.gradientEnd]}
+            style={styles.modalHeader}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <View style={[styles.modalHeaderRow, { paddingTop: topInset + 8, flexDirection: isAr ? "row-reverse" : "row" }]}>
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  if (selectedShipment !== null) {
+                    setSelectedShipment(null);
+                  } else {
+                    setShipmentModalVisible(false);
+                  }
+                }}
+                style={styles.headerButton}
+              >
+                <Ionicons name={selectedShipment !== null ? (isAr ? "arrow-forward" : "arrow-back") : "close"} size={24} color={colors.textLight} />
+              </Pressable>
+              <Text style={[styles.headerTitle, { color: colors.textLight }]}>
+                {selectedShipment !== null ? t("shipmentOrders", language) : t("shipmentClassification", language)}
+              </Text>
+              <View style={{ width: 40 }} />
+            </View>
+          </LinearGradient>
+
+          {selectedShipment === null ? (
+            <ScrollView contentContainerStyle={[styles.formContent, { paddingBottom: bottomInset + 40 }]} showsVerticalScrollIndicator={false}>
+              {(() => {
+                const shipmentMap = new Map<string, FullOrder[]>();
+                orders.forEach(o => {
+                  const key = o.trackingNumber || "__none__";
+                  if (!shipmentMap.has(key)) shipmentMap.set(key, []);
+                  shipmentMap.get(key)!.push(o);
+                });
+                const shipments = Array.from(shipmentMap.entries()).sort((a, b) => {
+                  if (a[0] === "__none__") return 1;
+                  if (b[0] === "__none__") return -1;
+                  return a[0].localeCompare(b[0]);
+                });
+
+                const totalWithTracking = shipments.filter(s => s[0] !== "__none__").length;
+
+                return (
+                  <>
+                    <View style={[styles.accountingTotalCard, { backgroundColor: colors.info + "12", borderColor: colors.border }]}>
+                      <Ionicons name="airplane" size={28} color={colors.info} />
+                      <Text style={[styles.accountingTotalLabel, { color: colors.textSecondary, marginTop: 6 }]}>
+                        {isAr ? "عدد الشحنات" : "Total Shipments"}
+                      </Text>
+                      <Text style={[styles.accountingTotalValue, { color: colors.info }]}>
+                        {totalWithTracking}
+                      </Text>
+                    </View>
+
+                    {shipments.map(([trackNum, shipOrders]) => {
+                      const isNone = trackNum === "__none__";
+                      const totalItems = shipOrders.reduce((sum, o) => sum + o.totalItems, 0);
+                      return (
+                        <Pressable
+                          key={trackNum}
+                          onPress={() => { haptic(); setSelectedShipment(trackNum); }}
+                          style={[styles.accountingCatCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                        >
+                          <View style={[styles.accountingCatHeader, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                            <View style={[styles.dashboardCardIcon, {
+                              backgroundColor: isNone ? colors.textSecondary + "20" : colors.info + "20",
+                              width: 44, height: 44, borderRadius: 14
+                            }]}>
+                              <Ionicons name={isNone ? "help-circle-outline" : "barcode-outline"} size={22} color={isNone ? colors.textSecondary : colors.info} />
+                            </View>
+                            <View style={[styles.accountingCatInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                              <Text style={[styles.accountingCatTitle, { color: colors.text }]} numberOfLines={1}>
+                                {isNone ? t("noTrackingNumber", language) : trackNum}
+                              </Text>
+                              <Text style={{ fontSize: 12, fontFamily: "Poppins_500Medium", color: colors.textSecondary }}>
+                                {shipOrders.length} {t("ordersCount", language)}
+                              </Text>
+                            </View>
+                            <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={20} color={colors.textSecondary} />
+                          </View>
+                          <View style={[styles.accountingCatStats, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                            <View style={[styles.accountingStatBadge, { backgroundColor: colors.info + "15" }]}>
+                              <Ionicons name="cube" size={14} color={colors.info} />
+                              <Text style={[styles.accountingStatText, { color: colors.info }]}>
+                                {totalItems} {t("totalItemsInShipment", language)}
+                              </Text>
+                            </View>
+                            <View style={[styles.accountingStatBadge, { backgroundColor: colors.primary + "15" }]}>
+                              <Ionicons name="document-text" size={14} color={colors.primary} />
+                              <Text style={[styles.accountingStatText, { color: colors.primary }]}>
+                                {shipOrders.length} {isAr ? "طلب" : "orders"}
+                              </Text>
+                            </View>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </>
+                );
+              })()}
+            </ScrollView>
+          ) : (
+            <FlatList
+              data={orders.filter(o => selectedShipment === "__none__" ? !o.trackingNumber : o.trackingNumber === selectedShipment)}
+              renderItem={renderAdminItem}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset + 20 }]}
+              scrollEnabled={true}
+              ListHeaderComponent={
+                <View style={[styles.accountingTotalCard, { backgroundColor: colors.info + "12", borderColor: colors.border, marginBottom: 12 }]}>
+                  <Ionicons name={selectedShipment === "__none__" ? "help-circle-outline" : "barcode"} size={22} color={colors.info} />
+                  <Text style={{ fontSize: 14, fontFamily: "Poppins_600SemiBold", color: colors.info, marginTop: 4 }}>
+                    {selectedShipment === "__none__" ? t("noTrackingNumber", language) : selectedShipment}
+                  </Text>
+                  <Text style={{ fontSize: 12, fontFamily: "Poppins_400Regular", color: colors.textSecondary, marginTop: 2 }}>
+                    {orders.filter(o => selectedShipment === "__none__" ? !o.trackingNumber : o.trackingNumber === selectedShipment).length} {t("ordersCount", language)} - {orders.filter(o => selectedShipment === "__none__" ? !o.trackingNumber : o.trackingNumber === selectedShipment).reduce((sum, o) => sum + o.totalItems, 0)} {t("totalItemsInShipment", language)}
+                  </Text>
+                </View>
+              }
+              ListEmptyComponent={
+                <View style={styles.emptyState}>
+                  <MaterialCommunityIcons name="inbox-outline" size={64} color={colors.primaryLight} />
+                  <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("noItems", language)}</Text>
+                </View>
+              }
+            />
           )}
         </View>
       </Modal>

@@ -200,6 +200,13 @@ const translations = {
   invoiceSaved: { ar: "تم حفظ الفاتورة بنجاح", en: "Invoice saved successfully" },
   sendNotification: { ar: "إرسال إشعار للزبون", en: "Send Notification to Customer" },
   notificationMessage: { ar: "مرحبا {name} 👋\nطلبك رقم #{order} من مجموعة ريفا للتسوق قيد المعالجة.\nشكراً لتعاملك معنا ❤️", en: "Hello {name} 👋\nYour order #{order} from Riva Shopping Group is being processed.\nThank you for shopping with us ❤️" },
+  shipmentClassification: { ar: "تصنيف الشحنات", en: "Shipment Classification" },
+  shipmentClassificationDesc: { ar: "فرز الطلبات حسب رقم الشحنة", en: "Sort orders by shipment number" },
+  shipmentNumber: { ar: "رقم الشحنة", en: "Shipment Number" },
+  ordersCount: { ar: "عدد الطلبات", en: "Orders Count" },
+  totalItemsInShipment: { ar: "عدد البضاعة", en: "Total Items" },
+  noTrackingNumber: { ar: "بدون رقم شحنة", en: "No Tracking Number" },
+  shipmentOrders: { ar: "طلبات الشحنة", en: "Shipment Orders" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {
