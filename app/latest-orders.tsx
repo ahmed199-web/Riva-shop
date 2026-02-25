@@ -601,7 +601,7 @@ export default function LatestOrdersScreen() {
   const [saleSize, setSaleSize] = useState("");
   const [saleCustomSize, setSaleCustomSize] = useState("");
   const [salePrice, setSalePrice] = useState("");
-  const [existingSales, setExistingSales] = useState<{ id: string; imageUri: string; title: string; price: string; size?: string; quantity?: number }[]>([]);
+  const [existingSales, setExistingSales] = useState<{ id: string; imageUri: string; title: string; price: string; size?: string; quantity?: number; category?: string }[]>([]);
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
   const [editSalePrice, setEditSalePrice] = useState("");
   const [editSaleSize, setEditSaleSize] = useState("");
@@ -1105,6 +1105,7 @@ export default function LatestOrdersScreen() {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
       imageUri: saleImageUri,
       title: t(saleType as any, language),
+      category: saleType,
       size: saleSize === "غير ذلك" ? saleCustomSize || saleSize : saleSize,
       price: salePrice || "0",
     };
@@ -2978,44 +2979,124 @@ export default function LatestOrdersScreen() {
                 <Text style={[styles.sectionLabel, { color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 12 }]}>
                   {t("directSales", language)} ({existingSales.length})
                 </Text>
-                <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 }}>
-                  {existingSales.map((sale) => {
-                    const cardW = (width - 72) / 3;
-                    return (
-                      <View key={sale.id} style={{ width: cardW, borderRadius: 12, overflow: "hidden", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-                        <Image source={{ uri: sale.imageUri }} style={{ width: cardW, height: cardW }} contentFit="cover" />
-                        <Pressable
-                          onPress={() => {
-                            haptic();
-                            Alert.alert(
-                              isAr ? "حذف المنتج" : "Delete Item",
-                              isAr ? "هل تريد حذف هذا المنتج من البيع المباشر؟" : "Delete this item from direct sales?",
-                              [
-                                { text: t("cancel", language), style: "cancel" },
-                                { text: t("delete", language), style: "destructive", onPress: () => deleteExistingSale(sale.id) },
-                              ]
-                            );
-                          }}
-                          style={{ position: "absolute", top: 4, left: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" }}
-                        >
-                          <Ionicons name="close" size={14} color="#FFF" />
-                        </Pressable>
-                        <View style={{ padding: 6, gap: 2 }}>
-                          {sale.size ? (
-                            <Text style={{ fontSize: 10, fontFamily: "Poppins_500Medium", color: colors.textSecondary, textAlign: "right" }} numberOfLines={1}>
-                              {sale.size}
-                            </Text>
-                          ) : null}
-                          {sale.price && sale.price !== "0" ? (
-                            <Text style={{ fontSize: 11, fontFamily: "Poppins_700Bold", color: colors.primary, textAlign: "right" }}>
-                              {sale.price} {t("dinar", language)}
-                            </Text>
-                          ) : null}
+                {ORDER_CATEGORIES.map((cat) => {
+                  const catSales = existingSales.filter(s => (s.category || s.title) === cat.key || (!s.category && s.title === t(cat.key as any, language)));
+                  if (catSales.length === 0) return null;
+                  const catInfo = ORDER_CATEGORIES.find(c => c.key === cat.key);
+                  return (
+                    <View key={cat.key} style={{ marginBottom: 18 }}>
+                      <View style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", gap: 8, marginBottom: 10, paddingHorizontal: 4 }}>
+                        <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.primaryLight + "20", alignItems: "center", justifyContent: "center" }}>
+                          <MaterialCommunityIcons name={catInfo?.icon || "package-variant-closed"} size={18} color={colors.primary} />
+                        </View>
+                        <Text style={{ fontSize: 14, fontFamily: "Poppins_600SemiBold", color: colors.text }}>
+                          {t(cat.key as any, language)}
+                        </Text>
+                        <View style={{ backgroundColor: colors.primary + "20", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
+                          <Text style={{ fontSize: 11, fontFamily: "Poppins_600SemiBold", color: colors.primary }}>{catSales.length}</Text>
                         </View>
                       </View>
-                    );
-                  })}
-                </View>
+                      <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 }}>
+                        {catSales.map((sale) => {
+                          const cardW = (width - 64) / 2;
+                          return (
+                            <View key={sale.id} style={{ width: cardW, borderRadius: 12, overflow: "hidden", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+                              <Image source={{ uri: sale.imageUri }} style={{ width: cardW, height: cardW }} contentFit="cover" />
+                              <Pressable
+                                onPress={() => {
+                                  haptic();
+                                  Alert.alert(
+                                    isAr ? "حذف المنتج" : "Delete Item",
+                                    isAr ? "هل تريد حذف هذا المنتج من البيع المباشر؟" : "Delete this item from direct sales?",
+                                    [
+                                      { text: t("cancel", language), style: "cancel" },
+                                      { text: t("delete", language), style: "destructive", onPress: () => deleteExistingSale(sale.id) },
+                                    ]
+                                  );
+                                }}
+                                style={{ position: "absolute", top: 4, left: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" }}
+                              >
+                                <Ionicons name="close" size={14} color="#FFF" />
+                              </Pressable>
+                              <View style={{ padding: 8, gap: 3 }}>
+                                {sale.size ? (
+                                  <Text style={{ fontSize: 11, fontFamily: "Poppins_500Medium", color: colors.textSecondary, textAlign: "right" }} numberOfLines={1}>
+                                    {sale.size}
+                                  </Text>
+                                ) : null}
+                                {sale.price && sale.price !== "0" ? (
+                                  <Text style={{ fontSize: 12, fontFamily: "Poppins_700Bold", color: colors.primary, textAlign: "right" }}>
+                                    {sale.price} {t("dinar", language)}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                })}
+                {(() => {
+                  const uncategorized = existingSales.filter(s => {
+                    if (s.category) return !ORDER_CATEGORIES.some(c => c.key === s.category);
+                    return !ORDER_CATEGORIES.some(c => t(c.key as any, language) === s.title);
+                  });
+                  if (uncategorized.length === 0) return null;
+                  return (
+                    <View style={{ marginBottom: 18 }}>
+                      <View style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", gap: 8, marginBottom: 10, paddingHorizontal: 4 }}>
+                        <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.textSecondary + "20", alignItems: "center", justifyContent: "center" }}>
+                          <MaterialCommunityIcons name="package-variant-closed" size={18} color={colors.textSecondary} />
+                        </View>
+                        <Text style={{ fontSize: 14, fontFamily: "Poppins_600SemiBold", color: colors.text }}>
+                          {isAr ? "أخرى" : "Other"}
+                        </Text>
+                        <View style={{ backgroundColor: colors.textSecondary + "20", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
+                          <Text style={{ fontSize: 11, fontFamily: "Poppins_600SemiBold", color: colors.textSecondary }}>{uncategorized.length}</Text>
+                        </View>
+                      </View>
+                      <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 }}>
+                        {uncategorized.map((sale) => {
+                          const cardW = (width - 64) / 2;
+                          return (
+                            <View key={sale.id} style={{ width: cardW, borderRadius: 12, overflow: "hidden", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+                              <Image source={{ uri: sale.imageUri }} style={{ width: cardW, height: cardW }} contentFit="cover" />
+                              <Pressable
+                                onPress={() => {
+                                  haptic();
+                                  Alert.alert(
+                                    isAr ? "حذف المنتج" : "Delete Item",
+                                    isAr ? "هل تريد حذف هذا المنتج من البيع المباشر؟" : "Delete this item from direct sales?",
+                                    [
+                                      { text: t("cancel", language), style: "cancel" },
+                                      { text: t("delete", language), style: "destructive", onPress: () => deleteExistingSale(sale.id) },
+                                    ]
+                                  );
+                                }}
+                                style={{ position: "absolute", top: 4, left: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" }}
+                              >
+                                <Ionicons name="close" size={14} color="#FFF" />
+                              </Pressable>
+                              <View style={{ padding: 8, gap: 3 }}>
+                                {sale.size ? (
+                                  <Text style={{ fontSize: 11, fontFamily: "Poppins_500Medium", color: colors.textSecondary, textAlign: "right" }} numberOfLines={1}>
+                                    {sale.size}
+                                  </Text>
+                                ) : null}
+                                {sale.price && sale.price !== "0" ? (
+                                  <Text style={{ fontSize: 12, fontFamily: "Poppins_700Bold", color: colors.primary, textAlign: "right" }}>
+                                    {sale.price} {t("dinar", language)}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                })()}
               </View>
             )}
           </ScrollView>
