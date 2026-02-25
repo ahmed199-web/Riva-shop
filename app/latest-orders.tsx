@@ -463,10 +463,10 @@ function AdminOrderCard({
           </View>
         </View>
 
-        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row" }]}>
+        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row-reverse" }]}>
           <Ionicons name="pin-outline" size={18} color={colors.primary} />
-          <Text style={[styles.pinDateLabel, { color: colors.textSecondary }]}>{t("pinDate", language)}</Text>
-          <Text style={[styles.pinDateValue, { color: colors.primary }]}>{item.date}</Text>
+          <Text style={[styles.pinDateLabel, { color: colors.textSecondary, textAlign: "right" }]}>{t("pinDate", language)}</Text>
+          <Text style={[styles.pinDateValue, { color: colors.primary, textAlign: "right" }]}>{item.date}</Text>
         </View>
 
         {item.trackingNumber ? (
