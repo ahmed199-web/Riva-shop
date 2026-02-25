@@ -355,11 +355,8 @@ function AdminOrderCard({
           <View style={[styles.deliveryDateBox, { backgroundColor: colors.info + "12", borderColor: colors.info + "30" }]}>
             <View style={[styles.deliveryDateRow, { flexDirection: "row-reverse", flexWrap: "nowrap" }]}>
               <Ionicons name="calendar-outline" size={16} color={colors.info} />
-              <Text style={[styles.deliveryDateLabel, { color: colors.info, textAlign: "right" }]} numberOfLines={1}>
-                {t("estimatedDelivery", language)}
-              </Text>
-              <Text style={[styles.deliveryDateLabel, { color: colors.info, fontSize: 12, textAlign: "right" }]} numberOfLines={1}>
-                {isAr ? "من" : "from"} {item.estimatedDeliveryMin} {isAr ? "الى" : "to"} {item.estimatedDeliveryMax}
+              <Text style={{ color: colors.info, fontSize: 12, fontFamily: "Poppins_600SemiBold", textAlign: "right", flexShrink: 1 }} numberOfLines={1}>
+                {t("estimatedDelivery", language)} {isAr ? "من" : "from"} {item.estimatedDeliveryMin} {isAr ? "الى" : "to"} {item.estimatedDeliveryMax}
               </Text>
             </View>
             <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row-reverse" }]}>
