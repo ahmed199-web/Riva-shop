@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,6 +8,7 @@ import {
   Linking,
   ScrollView,
   Alert,
+  Dimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -19,13 +20,74 @@ import { getColors } from "@/constants/colors";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
 
-interface SocialLink {
-  name: string;
-  icon: React.ReactNode;
-  color: string;
-  url: string;
-  description: string;
+const { width } = Dimensions.get("window");
+
+interface RivaPage {
+  nameAr: string;
+  nameEn: string;
+  icon: string;
+  iconColor: string;
+  bgColor: string;
+  facebook: string;
+  instagram: string;
 }
+
+const RIVA_PAGES: RivaPage[] = [
+  {
+    nameAr: "ريفا للملابس النسائية",
+    nameEn: "Riva Women's Clothing",
+    icon: "tshirt-crew-outline",
+    iconColor: "#E91E8C",
+    bgColor: "#E91E8C",
+    facebook: "https://www.facebook.com/share/17x56UCZCV/",
+    instagram: "https://www.instagram.com/riva.women.shop?igsh=bXN1Mjc5eThra2k=",
+  },
+  {
+    nameAr: "ريفا للاكسسوارات",
+    nameEn: "Riva Accessories",
+    icon: "diamond-stone",
+    iconColor: "#FF9500",
+    bgColor: "#FF9500",
+    facebook: "https://www.facebook.com/share/18GgE2kTpd/",
+    instagram: "https://www.instagram.com/riva.accessories.shop?igsh=MW5obXJ5ZWJjZHZ1Ng==",
+  },
+  {
+    nameAr: "ريفا للحجابات والقبعات",
+    nameEn: "Riva Veils & Hats",
+    icon: "hat-fedora",
+    iconColor: "#8B5CF6",
+    bgColor: "#8B5CF6",
+    facebook: "https://www.facebook.com/share/1AwtJqFq8W/",
+    instagram: "https://www.instagram.com/riva.veil.shop?igsh=MXFwaHkxNHptc3Buaw==",
+  },
+  {
+    nameAr: "ريفا للمكياج والجمال",
+    nameEn: "Riva Makeup & Beauty",
+    icon: "brush",
+    iconColor: "#EC4899",
+    bgColor: "#EC4899",
+    facebook: "https://www.facebook.com/share/17jX4yznNe/",
+    instagram: "https://www.instagram.com/riva.makeup.shop?igsh=d3BjYXg2czloYXRy",
+  },
+  {
+    nameAr: "ريفا للأحذية",
+    nameEn: "Riva Shoes",
+    icon: "shoe-heel",
+    iconColor: "#14B8A6",
+    bgColor: "#14B8A6",
+    facebook: "https://www.facebook.com/share/1CVrwTn2jT/",
+    instagram: "https://www.instagram.com/riva.shoes.shop?igsh=MTI2ZWJwMGtzODlqdQ==",
+  },
+  {
+    nameAr: "ريفا لانجري",
+    nameEn: "Riva Lingerie",
+    icon: "heart-outline",
+    iconColor: "#F43F5E",
+    bgColor: "#F43F5E",
+    facebook: "https://www.facebook.com/share/1E1KB8HYfp/",
+    instagram: "https://www.instagram.com/riva.lingerie.shop?igsh=MTRhbGZkcGE4eTR3Zg==",
+  },
+];
 
 export default function ContactScreen() {
   const insets = useSafeAreaInsets();
@@ -33,45 +95,19 @@ export default function ContactScreen() {
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
   const { language, isDark } = useAppSettings();
   const colors = getColors(isDark);
-  const isRTL = language === "ar";
+  const isAr = language === "ar";
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
 
-  const socialLinks: SocialLink[] = [
-    {
-      name: t("facebook", language),
-      icon: <FontAwesome name="facebook" size={28} color="#1877F2" />,
-      color: "#E7F0FF",
-      url: "https://www.facebook.com",
-      description: t("followUs", language),
-    },
-    {
-      name: t("instagram", language),
-      icon: <FontAwesome name="instagram" size={28} color="#E4405F" />,
-      color: "#FDEDF1",
-      url: "https://www.instagram.com",
-      description: t("seeProducts", language),
-    },
-    {
-      name: t("whatsapp", language),
-      icon: <FontAwesome name="whatsapp" size={28} color="#25D366" />,
-      color: "#E6F9ED",
-      url: "https://wa.me/",
-      description: t("chatWithUs", language),
-    },
-  ];
+  const haptic = () => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
 
-  const handleOpenLink = async (url: string, name: string) => {
-    if (Platform.OS !== "web") {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+  const openLink = async (url: string) => {
+    haptic();
     try {
-      const supported = await Linking.canOpenURL(url);
-      if (supported) {
-        await Linking.openURL(url);
-      } else {
-        Alert.alert("Cannot Open", `Unable to open ${name}. Please try again later.`);
-      }
-    } catch (error) {
-      Alert.alert("Error", `Failed to open ${name}`);
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert(isAr ? "خطأ" : "Error", isAr ? "تعذر فتح الرابط" : "Could not open link");
     }
   };
 
@@ -83,9 +119,9 @@ export default function ContactScreen() {
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
-        <View style={[styles.headerRow, { paddingTop: topInset + 8, flexDirection: isRTL ? "row-reverse" : "row" }]}>
+        <View style={[styles.headerRow, { paddingTop: topInset + 8, flexDirection: isAr ? "row-reverse" : "row" }]}>
           <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name={isRTL ? "arrow-forward" : "arrow-back"} size={24} color={colors.textLight} />
+            <Ionicons name={isAr ? "arrow-forward" : "arrow-back"} size={24} color={colors.textLight} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("contactUs", language)}</Text>
           <View style={{ width: 40 }} />
@@ -95,57 +131,116 @@ export default function ContactScreen() {
       <ScrollView
         style={styles.content}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInset + 20 }]}
+        showsVerticalScrollIndicator={false}
       >
-        <Animated.View entering={FadeInDown.delay(100).springify()} style={[styles.infoCard, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
-          <View style={[styles.infoIconContainer, { backgroundColor: colors.accent }]}>
-            <MaterialCommunityIcons name="headset" size={36} color={colors.primary} />
+        <Animated.View entering={FadeInDown.delay(80).springify()} style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <LinearGradient
+            colors={["#7C3AED20", "#EC489920"]}
+            style={styles.heroGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          />
+          <View style={styles.heroIconRow}>
+            <FontAwesome name="facebook-square" size={28} color="#1877F2" />
+            <FontAwesome name="instagram" size={28} color="#E4405F" />
           </View>
-          <Text style={[styles.infoTitle, { color: colors.text }]}>{t("getInTouch", language)}</Text>
-          <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-            {t("connectMessage", language)}
+          <Text style={[styles.heroTitle, { color: colors.text }]}>
+            {isAr ? "تابعونا على مواقع التواصل" : "Follow Us on Social Media"}
+          </Text>
+          <Text style={[styles.heroSubtitle, { color: colors.textSecondary }]}>
+            {isAr ? "6 صفحات متخصصة لكل قسم من أقسام ريفا" : "6 specialized pages for each Riva department"}
           </Text>
         </Animated.View>
 
-        <View style={styles.socialContainer}>
-          {socialLinks.map((link, index) => (
-            <Animated.View
-              key={index}
-              entering={FadeInDown.delay(200 + index * 100).springify()}
-            >
-              <Pressable
-                onPress={() => handleOpenLink(link.url, link.name)}
-                style={({ pressed }) => [
-                  styles.socialCard,
-                  {
-                    opacity: pressed ? 0.9 : 1,
-                    transform: [{ scale: pressed ? 0.97 : 1 }],
-                    backgroundColor: colors.card,
-                    shadowColor: colors.primary,
-                    borderColor: colors.border,
-                    flexDirection: isRTL ? "row-reverse" : "row",
-                  },
-                ]}
+        <View style={styles.cardsContainer}>
+          {RIVA_PAGES.map((page, index) => {
+            const isExpanded = expandedIndex === index;
+            return (
+              <Animated.View
+                key={index}
+                entering={FadeInDown.delay(150 + index * 80).springify()}
               >
-                <View style={[styles.socialIconContainer, { backgroundColor: link.color, marginRight: isRTL ? 0 : 14, marginLeft: isRTL ? 14 : 0 }]}>
-                  {link.icon}
-                </View>
-                <View style={styles.socialTextContainer}>
-                  <Text style={[styles.socialName, { color: colors.text, textAlign: isRTL ? "right" : "left" }]}>{link.name}</Text>
-                  <Text style={[styles.socialDescription, { color: colors.textSecondary, textAlign: isRTL ? "right" : "left" }]}>{link.description}</Text>
-                </View>
-                <Ionicons name="open-outline" size={18} color={colors.textSecondary} />
-              </Pressable>
-            </Animated.View>
-          ))}
+                <Pressable
+                  onPress={() => {
+                    haptic();
+                    setExpandedIndex(isExpanded ? null : index);
+                  }}
+                  style={[
+                    styles.pageCard,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: isExpanded ? page.bgColor + "50" : colors.border,
+                      borderWidth: isExpanded ? 1.5 : 1,
+                    },
+                  ]}
+                >
+                  <View style={[styles.pageCardHeader, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <View style={[styles.pageIconBox, { backgroundColor: page.bgColor + "18" }]}>
+                      <MaterialCommunityIcons name={page.icon as any} size={26} color={page.iconColor} />
+                    </View>
+                    <View style={[styles.pageTextBox, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                      <Text style={[styles.pageName, { color: colors.text }]}>
+                        {isAr ? page.nameAr : page.nameEn}
+                      </Text>
+                      <Text style={[styles.pageHint, { color: colors.textSecondary }]}>
+                        {isAr ? "اضغط لعرض الروابط" : "Tap to view links"}
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name={isExpanded ? "chevron-up" : "chevron-down"}
+                      size={20}
+                      color={colors.textSecondary}
+                    />
+                  </View>
+
+                  {isExpanded && (
+                    <View style={styles.linksContainer}>
+                      <View style={[styles.linkDivider, { backgroundColor: colors.border }]} />
+                      <View style={[styles.linksRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                        <Pressable
+                          onPress={() => openLink(page.facebook)}
+                          style={[styles.linkButton, { backgroundColor: "#1877F2" + "12" }]}
+                        >
+                          <FontAwesome name="facebook-square" size={22} color="#1877F2" />
+                          <Text style={[styles.linkButtonText, { color: "#1877F2" }]}>Facebook</Text>
+                          <Ionicons name="open-outline" size={14} color="#1877F2" />
+                        </Pressable>
+
+                        <Pressable
+                          onPress={() => openLink(page.instagram)}
+                          style={[styles.linkButton, { backgroundColor: "#E4405F" + "12" }]}
+                        >
+                          <FontAwesome name="instagram" size={22} color="#E4405F" />
+                          <Text style={[styles.linkButtonText, { color: "#E4405F" }]}>Instagram</Text>
+                          <Ionicons name="open-outline" size={14} color="#E4405F" />
+                        </Pressable>
+                      </View>
+                    </View>
+                  )}
+                </Pressable>
+              </Animated.View>
+            );
+          })}
         </View>
 
-        <Animated.View entering={FadeInDown.delay(500).springify()} style={[styles.footerCard, { backgroundColor: colors.accent }]}>
-          <MaterialCommunityIcons name="clock-outline" size={20} color={colors.primary} />
-          <View style={styles.footerTextContainer}>
-            <Text style={[styles.footerTitle, { color: colors.text }]}>Working Hours</Text>
-            <Text style={[styles.footerText, { color: colors.textSecondary }]}>Saturday - Thursday: 9 AM - 9 PM</Text>
-            <Text style={[styles.footerText, { color: colors.textSecondary }]}>Friday: Closed</Text>
-          </View>
+        <Animated.View entering={FadeInDown.delay(700).springify()} style={[styles.whatsappCard, { backgroundColor: "#25D366" + "12", borderColor: "#25D366" + "30" }]}>
+          <Pressable
+            onPress={() => openLink("https://wa.me/9647783371599")}
+            style={[styles.whatsappInner, { flexDirection: isAr ? "row-reverse" : "row" }]}
+          >
+            <View style={[styles.whatsappIconBox, { backgroundColor: "#25D366" + "20" }]}>
+              <FontAwesome name="whatsapp" size={28} color="#25D366" />
+            </View>
+            <View style={[styles.pageTextBox, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+              <Text style={[styles.pageName, { color: "#25D366" }]}>
+                {isAr ? "تواصل معنا عبر واتساب" : "Contact Us on WhatsApp"}
+              </Text>
+              <Text style={[styles.pageHint, { color: "#25D366" + "90" }]}>
+                {isAr ? "للاستفسارات والطلبات" : "For inquiries and orders"}
+              </Text>
+            </View>
+            <Ionicons name="open-outline" size={18} color="#25D366" />
+          </Pressable>
         </Animated.View>
       </ScrollView>
     </View>
@@ -184,89 +279,113 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
+    padding: 16,
   },
-  infoCard: {
+  heroCard: {
     borderRadius: 20,
     padding: 24,
     alignItems: "center",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
     borderWidth: 1,
-    marginBottom: 20,
-  },
-  infoIconContainer: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: "center",
-    justifyContent: "center",
     marginBottom: 16,
+    overflow: "hidden",
   },
-  infoTitle: {
-    fontSize: 22,
+  heroGradient: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  heroIconRow: {
+    flexDirection: "row",
+    gap: 16,
+    marginBottom: 14,
+  },
+  heroTitle: {
+    fontSize: 19,
     fontFamily: "Poppins_700Bold",
-    marginBottom: 8,
+    textAlign: "center",
+    marginBottom: 6,
   },
-  infoText: {
-    fontSize: 14,
+  heroSubtitle: {
+    fontSize: 13,
     fontFamily: "Poppins_400Regular",
     textAlign: "center",
-    lineHeight: 22,
+    lineHeight: 20,
   },
-  socialContainer: {
-    gap: 12,
-    marginBottom: 20,
+  cardsContainer: {
+    gap: 10,
+    marginBottom: 16,
   },
-  socialCard: {
-    alignItems: "center",
+  pageCard: {
     borderRadius: 16,
-    padding: 16,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
-    borderWidth: 1,
+    padding: 14,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  socialIconContainer: {
-    width: 52,
-    height: 52,
+  pageCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  pageIconBox: {
+    width: 50,
+    height: 50,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  socialTextContainer: {
+  pageTextBox: {
     flex: 1,
   },
-  socialName: {
-    fontSize: 16,
+  pageName: {
+    fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
   },
-  socialDescription: {
-    fontSize: 12,
+  pageHint: {
+    fontSize: 11,
     fontFamily: "Poppins_400Regular",
     marginTop: 2,
   },
-  footerCard: {
+  linksContainer: {
+    marginTop: 12,
+  },
+  linkDivider: {
+    height: 1,
+    marginBottom: 12,
+  },
+  linksRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
+    gap: 10,
   },
-  footerTextContainer: {
+  linkButton: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 12,
   },
-  footerTitle: {
+  linkButtonText: {
     fontSize: 14,
     fontFamily: "Poppins_600SemiBold",
-    marginBottom: 4,
   },
-  footerText: {
-    fontSize: 13,
-    fontFamily: "Poppins_400Regular",
-    lineHeight: 20,
+  whatsappCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  whatsappInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 14,
+    gap: 12,
+  },
+  whatsappIconBox: {
+    width: 50,
+    height: 50,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

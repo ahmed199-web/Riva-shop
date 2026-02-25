@@ -235,7 +235,7 @@ export default function HomeScreen() {
       bg: reservedBg,
     },
     {
-      icon: <Ionicons name="chatbubbles-outline" size={26} color="#D4A0E8" />,
+      icon: <Ionicons name="share-social-outline" size={26} color="#D4A0E8" />,
       label: t("contactUs", language),
       subtitle: t("contactSubtitle", language),
       route: "/contact" as const,
