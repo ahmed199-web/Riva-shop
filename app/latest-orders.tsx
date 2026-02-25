@@ -967,6 +967,7 @@ export default function LatestOrdersScreen() {
       setModalVisible(false);
       resetForm();
       Alert.alert(t("orderUpdated", language));
+      setTimeout(() => handleCaptureInvoice(updatedOrder), 300);
       return;
     }
 
@@ -1019,6 +1020,7 @@ export default function LatestOrdersScreen() {
     setModalVisible(false);
     resetForm();
     Alert.alert(t("orderAdded", language));
+    setTimeout(() => handleCaptureInvoice(newOrder), 300);
   };
 
   const shareOrderText = async (order: FullOrder) => {
@@ -3370,13 +3372,6 @@ export default function LatestOrdersScreen() {
               >
                 <Ionicons name="checkmark-done-outline" size={22} color={colors.success} />
                 <Text style={[styles.statusOptionText, { color: colors.success, fontSize: 14 }]}>{t("updateOrderStatus", language)}</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => { haptic(); if (actionsMenuOrder) handleCaptureInvoice(actionsMenuOrder); }}
-                style={[styles.statusOptionBtn, { backgroundColor: "#F59E0B" + "12", borderColor: "#F59E0B" + "30" }]}
-              >
-                <Ionicons name="camera-outline" size={22} color="#F59E0B" />
-                <Text style={[styles.statusOptionText, { color: "#F59E0B", fontSize: 14 }]}>{t("captureInvoice", language)}</Text>
               </Pressable>
             </View>
             <Pressable onPress={() => { haptic(); setActionsMenuVisible(false); }} style={[styles.deleteDialogButton, { backgroundColor: colors.border, marginTop: 16 }]}>
