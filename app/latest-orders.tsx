@@ -1105,18 +1105,22 @@ export default function LatestOrdersScreen() {
     haptic();
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [9, 16],
+      allowsMultipleSelection: true,
+      selectionLimit: 30,
       quality: 0.7,
     });
-    if (!result.canceled && result.assets[0]) {
-      const uri = result.assets[0].uri;
-      setStoryImageUri(uri);
-      await addStoryFn(uri, storyCategory);
+    if (!result.canceled && result.assets.length > 0) {
+      for (const asset of result.assets) {
+        await addStoryFn(asset.uri, storyCategory);
+      }
       setStoryModalVisible(false);
       setStoryImageUri("");
       setStoryCategory("womens_clothing");
-      Alert.alert(t("storyPublished", language));
+      Alert.alert(
+        language === "ar"
+          ? `تم نشر ${result.assets.length} ستوري بنجاح`
+          : `${result.assets.length} stories published successfully`
+      );
     }
   };
 
