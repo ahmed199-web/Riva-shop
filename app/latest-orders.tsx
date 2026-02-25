@@ -466,10 +466,10 @@ function AdminOrderCard({
           </View>
         </View>
 
-        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row-reverse" }]}>
+        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row" }]}>
           <Ionicons name="pin-outline" size={18} color={colors.primary} />
-          <Text style={[styles.pinDateLabel, { color: colors.textSecondary, textAlign: "right" }]}>{t("pinDate", language)}</Text>
-          <Text style={[styles.pinDateValue, { color: colors.primary, textAlign: "right" }]}>{item.date}</Text>
+          <Text style={[styles.pinDateLabel, { color: colors.textSecondary }]}>{t("pinDate", language)}</Text>
+          <Text style={[styles.pinDateValue, { color: colors.primary }]}>{item.date}</Text>
         </View>
 
         {item.trackingNumber ? (
@@ -959,7 +959,6 @@ export default function LatestOrdersScreen() {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
       setModalVisible(false);
       resetForm();
-      setSavedOrder(updatedOrder);
       Alert.alert(t("orderUpdated", language));
       return;
     }
@@ -4707,6 +4706,7 @@ const styles = StyleSheet.create({
   },
   pinDateBox: {
     alignItems: "center",
+    justifyContent: "flex-start",
     marginHorizontal: 14,
     marginBottom: 10,
     paddingHorizontal: 12,
@@ -4716,11 +4716,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pinDateLabel: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
   },
   pinDateValue: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: "Poppins_700Bold",
   },
   mainActionBtn: {
