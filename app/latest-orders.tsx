@@ -918,6 +918,15 @@ export default function LatestOrdersScreen() {
       Alert.alert(t("fillRequired", language));
       return;
     }
+    if (formProducts.length === 0) {
+      Alert.alert(language === "ar" ? "يجب إضافة منتج واحد على الأقل مع صورة" : "Add at least one product with image");
+      return;
+    }
+    const invalidProduct = formProducts.find(p => !p.imageUri || !p.size || p.price <= 0);
+    if (invalidProduct) {
+      Alert.alert(language === "ar" ? "يجب إضافة صورة وقياس وسعر لكل منتج" : "Each product must have image, size, and price");
+      return;
+    }
 
     const productsCost = formProducts.reduce(
       (sum, p) => sum + p.price * p.quantity,
