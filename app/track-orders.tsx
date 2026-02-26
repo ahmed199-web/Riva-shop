@@ -21,7 +21,7 @@ import { getColors } from "@/constants/colors";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t, Language } from "@/constants/translations";
 
-const headerTrackBg = require("@/assets/images/header-track.png");
+const headerTrackBg = require("@/assets/images/header-track.jpg");
 
 const STORAGE_KEY = "riva_tracked_orders";
 const TOTAL_STEPS = 10;
