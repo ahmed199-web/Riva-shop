@@ -4624,114 +4624,133 @@ export default function LatestOrdersScreen() {
               <Text style={[styles.headerTitle, { color: colors.textLight }]}>
                 {shipmentAddMode ? (isAr ? "تحديد حالة الشحن" : "Set Shipping Status") : selectedShipment !== null ? t("shipmentOrders", language) : t("shipmentClassification", language)}
               </Text>
-              <View style={{ width: 40 }} />
+              {!shipmentAddMode && selectedShipment === null ? (
+                <Pressable
+                  onPress={() => { haptic(); loadTrackedOrders(); setShipmentAddMode(true); }}
+                  style={styles.headerButton}
+                >
+                  <Ionicons name="settings-outline" size={22} color={colors.textLight} />
+                </Pressable>
+              ) : (
+                <View style={{ width: 40 }} />
+              )}
             </View>
           </LinearGradient>
 
           {shipmentAddMode ? (
             <ScrollView contentContainerStyle={[styles.formContent, { paddingBottom: bottomInset + 40 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <Text style={[styles.formLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
-                {isAr ? "رقم الشحنة" : "Tracking Number"}
-              </Text>
-              <TextInput
-                style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
-                placeholder={isAr ? "مثال: RV-2024-001234" : "e.g. RV-2024-001234"}
-                placeholderTextColor={colors.textSecondary}
-                value={shipmentTrackingInput}
-                onChangeText={setShipmentTrackingInput}
-                autoCapitalize="characters"
-              />
+              <View style={{ backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 16 }}>
+                <Text style={{ fontSize: 16, fontFamily: "Poppins_600SemiBold", color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 14 }}>
+                  {shipmentEditingId ? (isAr ? "تعديل الشحنة" : "Edit Shipment") : t("addOrder", language)}
+                </Text>
 
-              <Text style={[styles.formLabel, { color: colors.text, textAlign: isAr ? "right" : "left", marginTop: 16 }]}>
-                {isAr ? "حالة الشحنة" : "Shipment Status"} ({shipmentSelectedStep + 1}/{TRACKING_TOTAL_STEPS})
-              </Text>
+                <Text style={{ fontSize: 13, fontFamily: "Poppins_500Medium", color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 6 }}>
+                  {t("trackingNumber", language)} *
+                </Text>
+                <View style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", backgroundColor: colors.background, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, height: 46, gap: 8, marginBottom: 14 }}>
+                  <Ionicons name="barcode-outline" size={16} color={colors.textSecondary} />
+                  <TextInput
+                    style={{ flex: 1, fontSize: 14, fontFamily: "Poppins_400Regular", color: colors.text, textAlign: isAr ? "right" : "left" }}
+                    placeholder="e.g. RV-2024-001234"
+                    placeholderTextColor={colors.textSecondary}
+                    value={shipmentTrackingInput}
+                    onChangeText={setShipmentTrackingInput}
+                    autoCapitalize="characters"
+                  />
+                </View>
 
-              <View style={{ marginBottom: 16 }}>
-                {TRACKING_STEP_KEYS.map((stepKey, index) => (
-                  <Pressable
-                    key={index}
-                    onPress={() => { haptic(); setShipmentSelectedStep(index); }}
-                    style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", paddingVertical: 10, paddingHorizontal: 14, marginBottom: 4, borderRadius: 12, backgroundColor: index <= shipmentSelectedStep ? colors.primary + "12" : "transparent", borderWidth: index === shipmentSelectedStep ? 1.5 : 0, borderColor: colors.primary }}
-                  >
-                    <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: index <= shipmentSelectedStep ? colors.primary : colors.border + "40", alignItems: "center", justifyContent: "center" }}>
-                      <Ionicons name={TRACKING_STEP_ICONS[index] as any} size={16} color={index <= shipmentSelectedStep ? "#FFF" : colors.textSecondary} />
-                    </View>
-                    <Text style={{ flex: 1, fontSize: 14, fontFamily: index === shipmentSelectedStep ? "Poppins_600SemiBold" : "Poppins_400Regular", color: index <= shipmentSelectedStep ? colors.text : colors.textSecondary, marginHorizontal: 12, textAlign: isAr ? "right" : "left" }}>
-                      {t(stepKey as any, language)}
-                    </Text>
-                    {index <= shipmentSelectedStep && (
-                      <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
-                    )}
-                  </Pressable>
-                ))}
+                <Text style={{ fontSize: 13, fontFamily: "Poppins_500Medium", color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 6 }}>
+                  {t("selectStatus", language)}
+                </Text>
+                <View style={{ gap: 6, marginBottom: 16 }}>
+                  {TRACKING_STEP_KEYS.map((stepKey, index) => (
+                    <Pressable
+                      key={index}
+                      onPress={() => { haptic(); setShipmentSelectedStep(index); }}
+                      style={[
+                        { flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
+                        shipmentSelectedStep === index && { backgroundColor: colors.primary, borderColor: colors.primary },
+                      ]}
+                    >
+                      <Ionicons
+                        name={TRACKING_STEP_ICONS[index] as any}
+                        size={18}
+                        color={shipmentSelectedStep === index ? "#FFF" : colors.primary}
+                      />
+                      <Text
+                        style={{ flex: 1, fontSize: 11, fontFamily: "Poppins_500Medium", color: shipmentSelectedStep === index ? "#FFF" : colors.text, textAlign: isAr ? "right" : "left" }}
+                        numberOfLines={2}
+                      >
+                        {t(stepKey as any, language)}
+                      </Text>
+                      <Text style={{ fontSize: 12, fontFamily: "Poppins_700Bold", color: shipmentSelectedStep === index ? "#FFF" : colors.textSecondary, minWidth: 36, textAlign: "right" }}>
+                        {Math.min(100, Math.round(((index + 1) / TRACKING_TOTAL_STEPS) * 100))}%
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                <Pressable
+                  onPress={handleShipmentTrackingSave}
+                  style={({ pressed }) => [{ backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 14, alignItems: "center", opacity: pressed ? 0.85 : 1 }]}
+                >
+                  <Text style={{ fontSize: 15, fontFamily: "Poppins_600SemiBold", color: "#FFF" }}>
+                    {shipmentEditingId ? (isAr ? "تحديث" : "Update") : t("addOrder", language)}
+                  </Text>
+                </Pressable>
               </View>
 
-              <Pressable
-                onPress={handleShipmentTrackingSave}
-                style={{ backgroundColor: colors.primary, paddingVertical: 14, borderRadius: 14, alignItems: "center" }}
-              >
-                <Text style={{ fontSize: 16, fontFamily: "Poppins_700Bold", color: "#FFF" }}>
-                  {shipmentEditingId ? (isAr ? "تحديث الحالة" : "Update Status") : (isAr ? "حفظ" : "Save")}
-                </Text>
-              </Pressable>
-            </ScrollView>
-          ) : selectedShipment === null ? (
-            <ScrollView contentContainerStyle={[styles.formContent, { paddingBottom: bottomInset + 40 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-
-              <Pressable
-                onPress={() => { haptic(); setShipmentAddMode(true); }}
-                style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.primary, paddingVertical: 12, borderRadius: 14, marginBottom: 16 }}
-              >
-                <Ionicons name="add-circle-outline" size={22} color="#FFF" />
-                <Text style={{ fontSize: 15, fontFamily: "Poppins_600SemiBold", color: "#FFF" }}>
-                  {isAr ? "تحديد حالة الشحن" : "Set Shipping Status"}
-                </Text>
-              </Pressable>
-
               {shipmentTrackingList.length > 0 && (
-                <View style={{ marginBottom: 16 }}>
-                  <Text style={{ fontSize: 14, fontFamily: "Poppins_600SemiBold", color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 10 }}>
-                    {isAr ? "الشحنات المتتبعة" : "Tracked Shipments"}
-                  </Text>
-                  {shipmentTrackingList.map((item, index) => {
-                    const stepPercent = Math.min(100, Math.round(((item.statusStep + 1) / TRACKING_TOTAL_STEPS) * 100));
+                <View style={{ marginTop: 20 }}>
+                  {shipmentTrackingList.map((item) => {
+                    const safeStep = Math.min(item.statusStep, TRACKING_TOTAL_STEPS - 1);
+                    const stepPercent = Math.min(100, Math.round(((safeStep + 1) / TRACKING_TOTAL_STEPS) * 100));
                     return (
                       <View key={item.id} style={{ backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 14, marginBottom: 10 }}>
-                        <View style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
                           <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 14, fontFamily: "Poppins_700Bold", color: colors.text, textAlign: isAr ? "right" : "left" }}>
-                              {item.trackingNumber}
-                            </Text>
-                            <Text style={{ fontSize: 11, fontFamily: "Poppins_400Regular", color: colors.textSecondary, textAlign: isAr ? "right" : "left" }}>
-                              {item.createdAt}
-                            </Text>
+                            <Text style={{ fontSize: 15, fontFamily: "Poppins_600SemiBold", color: colors.text }}>{item.trackingNumber}</Text>
+                            <Text style={{ fontSize: 11, fontFamily: "Poppins_400Regular", color: colors.textSecondary, marginTop: 2 }}>{item.createdAt}</Text>
                           </View>
-                          <View style={{ flexDirection: "row", gap: 6 }}>
-                            <Pressable onPress={() => handleShipmentTrackingEdit(item)} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: colors.info + "20", alignItems: "center", justifyContent: "center" }}>
-                              <Ionicons name="create-outline" size={16} color={colors.info} />
+                          <View style={{ flexDirection: "row", gap: 8 }}>
+                            <Pressable onPress={() => handleShipmentTrackingEdit(item)} style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }}>
+                              <Ionicons name="create-outline" size={16} color={colors.primary} />
                             </Pressable>
-                            <Pressable onPress={() => handleShipmentTrackingDelete(item.id)} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: colors.danger + "20", alignItems: "center", justifyContent: "center" }}>
-                              <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                            <Pressable onPress={() => handleShipmentTrackingDelete(item.id)} style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }}>
+                              <Ionicons name="trash-outline" size={16} color={colors.danger || "#EF4444"} />
                             </Pressable>
                           </View>
                         </View>
-                        <View style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", gap: 8 }}>
-                          <View style={{ flex: 1, height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: "hidden" }}>
-                            <View style={{ height: 6, backgroundColor: stepPercent >= 100 ? colors.success : colors.primary, borderRadius: 3, width: `${stepPercent}%` }} />
+                        <View style={{ marginTop: 10, flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: (safeStep >= TRACKING_TOTAL_STEPS - 1 ? colors.success : colors.primary) + "15", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, maxWidth: "70%" }}>
+                            <Ionicons name={TRACKING_STEP_ICONS[safeStep] as any} size={14} color={safeStep >= TRACKING_TOTAL_STEPS - 1 ? colors.success : colors.primary} />
+                            <Text style={{ fontSize: 11, fontFamily: "Poppins_500Medium", color: safeStep >= TRACKING_TOTAL_STEPS - 1 ? colors.success : colors.primary, flexShrink: 1 }} numberOfLines={2}>
+                              {t(TRACKING_STEP_KEYS[safeStep] as any, language)}
+                            </Text>
                           </View>
-                          <Text style={{ fontSize: 12, fontFamily: "Poppins_700Bold", color: stepPercent >= 100 ? colors.success : colors.primary }}>
-                            {stepPercent}%
-                          </Text>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.primary + "10", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+                            <MaterialCommunityIcons name="truck-delivery-outline" size={14} color={colors.primary} />
+                            <Text style={{ fontSize: 11, fontFamily: "Poppins_500Medium", color: colors.primary }}>{stepPercent}%</Text>
+                          </View>
                         </View>
-                        <Text style={{ fontSize: 11, fontFamily: "Poppins_500Medium", color: colors.textSecondary, textAlign: isAr ? "right" : "left", marginTop: 4 }}>
-                          {t(TRACKING_STEP_KEYS[item.statusStep] as any, language)}
-                        </Text>
                       </View>
                     );
                   })}
                 </View>
               )}
 
+              {shipmentTrackingList.length === 0 && (
+                <View style={{ alignItems: "center", paddingTop: 40, gap: 12 }}>
+                  <MaterialCommunityIcons name="clipboard-text-outline" size={64} color={colors.primaryLight} />
+                  <Text style={{ fontSize: 20, fontFamily: "Poppins_600SemiBold", color: colors.text }}>{t("noOrders", language)}</Text>
+                  <Text style={{ fontSize: 14, fontFamily: "Poppins_400Regular", color: colors.textSecondary, textAlign: "center", paddingHorizontal: 40, lineHeight: 22 }}>
+                    {t("addFirstOrder", language)}
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+          ) : selectedShipment === null ? (
+            <ScrollView contentContainerStyle={[styles.formContent, { paddingBottom: bottomInset + 40 }]} showsVerticalScrollIndicator={false}>
               {(() => {
                 const shipmentMap = new Map<string, FullOrder[]>();
                 orders.forEach(o => {

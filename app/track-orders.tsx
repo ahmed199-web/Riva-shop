@@ -162,9 +162,7 @@ export default function TrackOrdersScreen() {
               <Text style={styles.headerTitleImg}>{t("trackOrders", language)}</Text>
               <Text style={styles.headerSub}>RIVA</Text>
             </View>
-            <Pressable onPress={() => router.push("/manage-orders")} style={styles.manageButton}>
-              <Feather name="settings" size={20} color="#FFF" />
-            </Pressable>
+            <View style={{ width: 40 }} />
           </View>
         </View>
       </View>
