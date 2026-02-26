@@ -37,6 +37,7 @@ export default function WelcomeScreen() {
   const colors = getColors(true);
   const translateX = useSharedValue(0);
   const unlocked = useRef(false);
+  const isRTL = language === "ar";
 
   const navigateHome = () => {
     if (!unlocked.current) {
@@ -97,7 +98,7 @@ export default function WelcomeScreen() {
       </View>
 
       <Animated.View entering={FadeInUp.delay(900).duration(600)} style={styles.sliderArea}>
-        <View style={styles.sliderTrack}>
+        <View style={[styles.sliderTrack, { direction: "ltr" }]}>
           <Animated.Text style={[styles.sliderText, textOpacityStyle]}>
             {t("slideToStart", language)}
           </Animated.Text>
