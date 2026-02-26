@@ -665,6 +665,11 @@ export default function LatestOrdersScreen() {
   const [cancellingOrder, setCancellingOrder] = useState<FullOrder | null>(null);
   const [shipmentModalVisible, setShipmentModalVisible] = useState(false);
   const [selectedShipment, setSelectedShipment] = useState<string | null>(null);
+  const [whatsappTemplateVisible, setWhatsappTemplateVisible] = useState(false);
+  const [whatsappTemplateOrder, setWhatsappTemplateOrder] = useState<FullOrder | null>(null);
+  const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
 
   const filteredOrders = orders.filter(o => {
     const q = searchQuery.toLowerCase();
@@ -712,6 +717,31 @@ export default function LatestOrdersScreen() {
   useEffect(() => {
     loadStaff();
   }, [loadStaff]);
+
+  useEffect(() => {
+    const loadSyncTime = async () => {
+      try {
+        const saved = await AsyncStorage.getItem("riva_last_sync");
+        if (saved) setLastSyncTime(saved);
+      } catch {}
+    };
+    loadSyncTime();
+
+    const checkConnection = async () => {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        await fetch(`${getApiBase()}/api/health`, { signal: controller.signal });
+        clearTimeout(timeout);
+        setIsOnline(true);
+      } catch {
+        setIsOnline(false);
+      }
+    };
+    checkConnection();
+    const interval = setInterval(checkConnection, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleCreateAdmin = async () => {
     haptic();
@@ -869,9 +899,12 @@ export default function LatestOrdersScreen() {
 
       const result = await response.json();
       if (result.success) {
-        Alert.alert(language === "ar" ? "تم النسخ الاحتياطي بنجاح" : "Backup successful");
+        const now = new Date().toISOString();
+        await AsyncStorage.setItem("riva_last_sync", now);
+        setLastSyncTime(now);
+        Alert.alert(t("syncSuccess", language));
       } else {
-        Alert.alert(language === "ar" ? "فشل النسخ الاحتياطي" : "Backup failed");
+        Alert.alert(t("syncFailed", language));
       }
     } catch (error) {
       Alert.alert(language === "ar" ? "فشل النسخ الاحتياطي - تحقق من الاتصال" : "Backup failed - check connection");
@@ -923,6 +956,90 @@ export default function LatestOrdersScreen() {
         },
       ]
     );
+  };
+
+  const sendWhatsAppTemplate = (order: FullOrder, type: "confirm" | "shipping" | "delivery") => {
+    haptic();
+    const phone = order.customerPhone1.replace(/[^0-9]/g, "");
+    if (!phone) {
+      Alert.alert(language === "ar" ? "لا يوجد رقم هاتف" : "No phone number");
+      return;
+    }
+    let message = "";
+    const orderNum = String(order.orderNumber || 0).padStart(3, "0");
+    if (type === "confirm") {
+      message = language === "ar"
+        ? `مرحباً ${order.customerName} 👋\n\nتم تأكيد طلبك رقم #${orderNum} من مجموعة ريفا للتسوق ✅\n\nتفاصيل الطلب:\n📦 نوع البضاعة: ${t(order.orderType as any, language)}\n💰 المبلغ الكلي: ${order.totalCost} دينار\n🚚 أجرة التوصيل: ${order.deliveryFee} دينار\n📍 العنوان: ${order.customerProvince} - ${order.customerArea}\n\nشكراً لتعاملك معنا ❤️\nمجموعة ريفا للتسوق`
+        : `Hello ${order.customerName} 👋\n\nYour order #${orderNum} from Riva Shopping Group is confirmed ✅\n\nOrder Details:\n📦 Type: ${t(order.orderType as any, language)}\n💰 Total: ${order.totalCost} IQD\n🚚 Delivery: ${order.deliveryFee} IQD\n📍 Address: ${order.customerProvince} - ${order.customerArea}\n\nThank you ❤️\nRiva Shopping Group`;
+    } else if (type === "shipping") {
+      message = language === "ar"
+        ? `مرحباً ${order.customerName} 👋\n\nتحديث شحن الطلب #${orderNum} 📦\n\n${order.trackingNumber ? `رقم التتبع: ${order.trackingNumber}\n` : ""}طلبك في الطريق إليك! 🚚\n\nيمكنك تتبع طلبك من خلال التطبيق.\n\nمجموعة ريفا للتسوق ❤️`
+        : `Hello ${order.customerName} 👋\n\nShipping update for order #${orderNum} 📦\n\n${order.trackingNumber ? `Tracking: ${order.trackingNumber}\n` : ""}Your order is on its way! 🚚\n\nTrack your order through our app.\n\nRiva Shopping Group ❤️`;
+    } else {
+      message = language === "ar"
+        ? `مرحباً ${order.customerName} 👋\n\nطلبك رقم #${orderNum} جاهز للتسليم! 🎉\n\nيرجى ترك رقم الهاتف مفتوح لمندوب التوصيل.\n📞 ${order.customerPhone1}\n\nملاحظة: في حال اختلاف الطلب او القياس يرجى مراسلتنا لغرض تبديله.\n\nشكراً لتعاملك معنا ❤️\nمجموعة ريفا للتسوق`
+        : `Hello ${order.customerName} 👋\n\nYour order #${orderNum} is ready for delivery! 🎉\n\nPlease keep your phone available for the courier.\n📞 ${order.customerPhone1}\n\nNote: If size differs, contact us for exchange.\n\nThank you ❤️\nRiva Shopping Group`;
+    }
+    Linking.openURL(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);
+  };
+
+  const handleExportCSV = async () => {
+    haptic();
+    try {
+      const header = language === "ar"
+        ? "رقم الطلب,اسم الزبون,المحافظة,المنطقة,نوع البضاعة,الحساب الكلي,أجرة التوصيل,الخصم,عدد البضاعة,الحالة,التاريخ,رقم التتبع"
+        : "Order#,Customer,Province,Area,Type,Total,Delivery,Discount,Items,Status,Date,Tracking";
+      const esc = (s: string) => `"${(s || "").replace(/"/g, '""')}"`;
+      const rows = orders.map(o => {
+        const status = o.status === "received" ? t("received", language) : o.status === "cancelled" ? t("cancelled", language) : (language === "ar" ? "معلق" : "Pending");
+        return `${o.orderNumber},${esc(o.customerName)},${esc(o.customerProvince)},${esc(o.customerArea)},${esc(t(o.orderType as any, language))},${o.totalCost},${o.deliveryFee},${o.discount || 0},${o.totalItems},${esc(status)},${esc(o.date)},${esc(o.trackingNumber || "")}`;
+      });
+      const csv = "\uFEFF" + header + "\n" + rows.join("\n");
+
+      if (Platform.OS === "web") {
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `riva_orders_${new Date().toISOString().split("T")[0]}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } else {
+        const FileSystem = require("expo-file-system");
+        const fileUri = FileSystem.documentDirectory + `riva_orders_${new Date().toISOString().split("T")[0]}.csv`;
+        await FileSystem.writeAsStringAsync(fileUri, csv, { encoding: FileSystem.EncodingType.UTF8 });
+        await Sharing.shareAsync(fileUri, { mimeType: "text/csv", UTI: "public.comma-separated-values-text" });
+      }
+      Alert.alert(t("exportSuccess", language));
+    } catch (e) {
+      Alert.alert(t("exportFailed", language));
+    }
+  };
+
+  const handleQuickSync = async () => {
+    if (isSyncing) return;
+    haptic();
+    setIsSyncing(true);
+    try {
+      await handleBackupData();
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const formatSyncTime = (iso: string) => {
+    try {
+      const d = new Date(iso);
+      const now = new Date();
+      const diffMs = now.getTime() - d.getTime();
+      const diffMin = Math.floor(diffMs / 60000);
+      const diffHr = Math.floor(diffMin / 60);
+      const diffDay = Math.floor(diffHr / 24);
+      if (diffMin < 1) return language === "ar" ? "الآن" : "Just now";
+      if (diffMin < 60) return language === "ar" ? `منذ ${diffMin} دقيقة` : `${diffMin}m ago`;
+      if (diffHr < 24) return language === "ar" ? `منذ ${diffHr} ساعة` : `${diffHr}h ago`;
+      return language === "ar" ? `منذ ${diffDay} يوم` : `${diffDay}d ago`;
+    } catch { return ""; }
   };
 
   const [formOrderType, setFormOrderType] = useState("clothes");
@@ -2065,6 +2182,15 @@ export default function LatestOrdersScreen() {
             ) : null}
           </View>
 
+          {!isOnline && (
+            <View style={[styles.offlineBanner, { backgroundColor: colors.error + "15" }]}>
+              <Ionicons name="cloud-offline-outline" size={18} color={colors.error} />
+              <Text style={{ fontFamily: "Poppins_500Medium", fontSize: 12, color: colors.error }}>
+                {t("noInternet", language)}
+              </Text>
+            </View>
+          )}
+
           <FlatList
             data={filteredOrders}
             renderItem={renderAdminItem}
@@ -3018,8 +3144,38 @@ export default function LatestOrdersScreen() {
             {currentUser?.isAdmin && (
               <View style={{ marginTop: 24, gap: 10 }}>
                 <Text style={{ fontSize: 16, fontFamily: "Poppins_600SemiBold", color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 4 }}>
-                  {isAr ? "النسخ الاحتياطي" : "Data Backup"}
+                  {isAr ? "النسخ الاحتياطي والمزامنة" : "Backup & Sync"}
                 </Text>
+
+                <View style={[styles.syncStatusCard, { backgroundColor: isOnline ? colors.success + "10" : colors.error + "10", borderColor: isOnline ? colors.success + "30" : colors.error + "30" }]}>
+                  <View style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", gap: 8 }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: isOnline ? colors.success : colors.error }} />
+                    <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 13, color: isOnline ? colors.success : colors.error }}>
+                      {isOnline ? t("onlineMode", language) : t("offlineMode", language)}
+                    </Text>
+                  </View>
+                  {lastSyncTime && (
+                    <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 11, color: colors.textSecondary, textAlign: isAr ? "right" : "left", marginTop: 4 }}>
+                      {t("lastSync", language)}: {formatSyncTime(lastSyncTime)}
+                    </Text>
+                  )}
+                  {!lastSyncTime && (
+                    <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 11, color: colors.textSecondary, textAlign: isAr ? "right" : "left", marginTop: 4 }}>
+                      {t("neverSynced", language)}
+                    </Text>
+                  )}
+                </View>
+
+                <Pressable
+                  onPress={handleQuickSync}
+                  disabled={isSyncing || !isOnline}
+                  style={[styles.addStaffButton, { borderColor: isSyncing ? colors.textSecondary : colors.primary, backgroundColor: isSyncing ? colors.textSecondary + "10" : colors.primary + "15", opacity: !isOnline ? 0.5 : 1 }]}
+                >
+                  <Ionicons name={isSyncing ? "sync" : "sync-outline"} size={20} color={isSyncing ? colors.textSecondary : colors.primary} />
+                  <Text style={[styles.addProductButtonText, { color: isSyncing ? colors.textSecondary : colors.primary }]}>
+                    {isSyncing ? t("syncing", language) : t("syncNow", language)}
+                  </Text>
+                </Pressable>
                 <Pressable
                   onPress={handleBackupData}
                   style={[styles.addStaffButton, { borderColor: colors.success, backgroundColor: colors.success + "15" }]}
@@ -3036,6 +3192,16 @@ export default function LatestOrdersScreen() {
                   <Ionicons name="cloud-download-outline" size={20} color={colors.info} />
                   <Text style={[styles.addProductButtonText, { color: colors.info }]}>
                     {isAr ? "استعادة البيانات" : "Restore Data"}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={handleExportCSV}
+                  style={[styles.addStaffButton, { borderColor: colors.warning, backgroundColor: colors.warning + "15" }]}
+                >
+                  <Ionicons name="download-outline" size={20} color={colors.warning} />
+                  <Text style={[styles.addProductButtonText, { color: colors.warning }]}>
+                    {t("exportOrders", language)}
                   </Text>
                 </Pressable>
               </View>
@@ -3605,8 +3771,66 @@ export default function LatestOrdersScreen() {
                 <Ionicons name="checkmark-done-outline" size={22} color={colors.success} />
                 <Text style={[styles.statusOptionText, { color: colors.success, fontSize: 14 }]}>{t("updateOrderStatus", language)}</Text>
               </Pressable>
+              <Pressable
+                onPress={() => { haptic(); setActionsMenuVisible(false); if (actionsMenuOrder) { setWhatsappTemplateOrder(actionsMenuOrder); setWhatsappTemplateVisible(true); } }}
+                style={[styles.statusOptionBtn, { backgroundColor: "#25D366" + "12", borderColor: "#25D366" + "30" }]}
+              >
+                <Ionicons name="logo-whatsapp" size={22} color="#25D366" />
+                <Text style={[styles.statusOptionText, { color: "#25D366", fontSize: 14 }]}>{t("whatsappTemplates", language)}</Text>
+              </Pressable>
             </View>
             <Pressable onPress={() => { haptic(); setActionsMenuVisible(false); }} style={[styles.deleteDialogButton, { backgroundColor: colors.border, marginTop: 16 }]}>
+              <Text style={[styles.deleteDialogButtonText, { color: colors.text }]}>{t("cancel", language)}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={whatsappTemplateVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setWhatsappTemplateVisible(false)}
+      >
+        <View style={styles.deleteOverlay}>
+          <View style={[styles.deleteDialog, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={{ alignItems: "center", marginBottom: 12 }}>
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: "#25D366" + "20", alignItems: "center", justifyContent: "center", marginBottom: 8 }}>
+                <Ionicons name="logo-whatsapp" size={28} color="#25D366" />
+              </View>
+              <Text style={[styles.deleteDialogTitle, { color: colors.text, textAlign: "center" }]}>
+                {t("whatsappTemplates", language)}
+              </Text>
+              {whatsappTemplateOrder && (
+                <Text style={{ color: colors.primary, textAlign: "center", fontFamily: "Poppins_600SemiBold", fontSize: 13, marginTop: 2 }}>
+                  {whatsappTemplateOrder.customerName} - #{String(whatsappTemplateOrder.orderNumber || 0).padStart(3, "0")}
+                </Text>
+              )}
+            </View>
+            <View style={{ gap: 10 }}>
+              <Pressable
+                onPress={() => { if (whatsappTemplateOrder) sendWhatsAppTemplate(whatsappTemplateOrder, "confirm"); setWhatsappTemplateVisible(false); }}
+                style={[styles.statusOptionBtn, { backgroundColor: "#25D366" + "12", borderColor: "#25D366" + "30" }]}
+              >
+                <Ionicons name="checkmark-circle-outline" size={22} color="#25D366" />
+                <Text style={[styles.statusOptionText, { color: "#25D366", fontSize: 14 }]}>{t("msgOrderConfirm", language)}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => { if (whatsappTemplateOrder) sendWhatsAppTemplate(whatsappTemplateOrder, "shipping"); setWhatsappTemplateVisible(false); }}
+                style={[styles.statusOptionBtn, { backgroundColor: colors.info + "12", borderColor: colors.info + "30" }]}
+              >
+                <Ionicons name="airplane-outline" size={22} color={colors.info} />
+                <Text style={[styles.statusOptionText, { color: colors.info, fontSize: 14 }]}>{t("msgShippingUpdate", language)}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => { if (whatsappTemplateOrder) sendWhatsAppTemplate(whatsappTemplateOrder, "delivery"); setWhatsappTemplateVisible(false); }}
+                style={[styles.statusOptionBtn, { backgroundColor: colors.warning + "12", borderColor: colors.warning + "30" }]}
+              >
+                <Ionicons name="gift-outline" size={22} color={colors.warning} />
+                <Text style={[styles.statusOptionText, { color: colors.warning, fontSize: 14 }]}>{t("msgDeliveryNotify", language)}</Text>
+              </Pressable>
+            </View>
+            <Pressable onPress={() => { haptic(); setWhatsappTemplateVisible(false); }} style={[styles.deleteDialogButton, { backgroundColor: colors.border, marginTop: 16 }]}>
               <Text style={[styles.deleteDialogButtonText, { color: colors.text }]}>{t("cancel", language)}</Text>
             </Pressable>
           </View>
@@ -5606,5 +5830,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Poppins_400Regular",
     color: "#9CA3AF",
+  },
+  syncStatusCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+  },
+  offlineBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
   },
 });

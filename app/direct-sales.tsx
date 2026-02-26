@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -11,6 +11,8 @@ import {
   Alert,
   Modal,
   Linking,
+  FlatList,
+  Share,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -25,8 +27,11 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 
 const headerDirectBg = require("@/assets/images/header-direct.jpg");
-const { width } = Dimensions.get("window");
+const rivaLogo = require("@/assets/images/riva-logo.jpg");
+const { width, height } = Dimensions.get("window");
 const CARD_WIDTH = (width - 52) / 2;
+const STORY_WIDTH = width * 0.85;
+const STORY_HEIGHT = STORY_WIDTH * (16 / 9);
 
 interface SaleItem {
   id: string;
@@ -72,7 +77,10 @@ export default function DirectSalesScreen() {
   const [items, setItems] = useState<SaleItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
+  const [galleryVisible, setGalleryVisible] = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const [storyCardItem, setStoryCardItem] = useState<SaleItem | null>(null);
+  const galleryRef = useRef<FlatList>(null);
   const { language, isDark } = useAppSettings();
   const colors = getColors(isDark);
   const isAr = language === "ar";
@@ -144,7 +152,7 @@ export default function DirectSalesScreen() {
   const shareViaWhatsApp = (item: SaleItem) => {
     haptic();
     const lines: string[] = [];
-    lines.push(isAr ? "🛍️ منتج من Riva" : "🛍️ Product from Riva");
+    lines.push(isAr ? "منتج من Riva" : "Product from Riva");
     if (item.title) lines.push(`${isAr ? "الصنف" : "Category"}: ${item.title}`);
     if (item.size) lines.push(`${t("size", language)}: ${item.size}`);
     if (item.price) lines.push(`${t("price", language)}: ${item.price}`);
@@ -154,6 +162,71 @@ export default function DirectSalesScreen() {
     const message = encodeURIComponent(lines.join("\n"));
     Linking.openURL(`https://wa.me/?text=${message}`);
   };
+
+  const openGallery = (item: SaleItem) => {
+    haptic();
+    const idx = filteredItems.findIndex(i => i.id === item.id);
+    setGalleryIndex(idx >= 0 ? idx : 0);
+    setGalleryVisible(true);
+  };
+
+  const shareProduct = async (item: SaleItem) => {
+    haptic();
+    const lines: string[] = [];
+    lines.push(isAr ? "منتج حصري من Riva" : "Exclusive product from Riva");
+    if (item.title) lines.push(`${isAr ? "الصنف" : "Category"}: ${item.title}`);
+    if (item.size) lines.push(`${t("size", language)}: ${item.size}`);
+    if (item.price) lines.push(`${t("price", language)}: ${item.price}`);
+    lines.push("");
+    lines.push(isAr ? "للطلب تواصل معنا عبر واتساب" : "Contact us on WhatsApp to order");
+    lines.push("https://wa.me/9647783371599");
+    try {
+      await Share.share({ message: lines.join("\n") });
+    } catch (e) {
+      console.error("Share failed", e);
+    }
+  };
+
+  const renderGalleryItem = ({ item, index }: { item: SaleItem; index: number }) => (
+    <View style={[galleryStyles.gallerySlide, { width }]}>
+      <Image source={{ uri: item.imageUri }} style={galleryStyles.galleryFullImage} contentFit="contain" />
+      <LinearGradient
+        colors={["transparent", "rgba(0,0,0,0.8)"]}
+        style={galleryStyles.galleryInfoGradient}
+      >
+        <View style={galleryStyles.galleryInfoContent}>
+          {item.title ? (
+            <Text style={galleryStyles.galleryItemTitle}>{item.title}</Text>
+          ) : null}
+          <View style={galleryStyles.galleryInfoRow}>
+            {item.size ? (
+              <View style={galleryStyles.galleryInfoBadge}>
+                <MaterialCommunityIcons name="ruler" size={14} color="#FFF" />
+                <Text style={galleryStyles.galleryInfoBadgeText}>{item.size}</Text>
+              </View>
+            ) : null}
+            {item.price ? (
+              <View style={galleryStyles.galleryInfoBadge}>
+                <Ionicons name="pricetag" size={14} color="#FFF" />
+                <Text style={galleryStyles.galleryInfoBadgeText}>{item.price}</Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={galleryStyles.galleryActions}>
+            <Pressable onPress={() => shareViaWhatsApp(item)} style={galleryStyles.galleryActionBtn}>
+              <Ionicons name="logo-whatsapp" size={22} color="#25D366" />
+            </Pressable>
+            <Pressable onPress={() => shareProduct(item)} style={galleryStyles.galleryActionBtn}>
+              <Ionicons name="share-outline" size={22} color="#FFF" />
+            </Pressable>
+            <Pressable onPress={() => { setGalleryVisible(false); setStoryCardItem(item); }} style={galleryStyles.galleryActionBtn}>
+              <MaterialCommunityIcons name="card-text-outline" size={22} color="#F472B6" />
+            </Pressable>
+          </View>
+        </View>
+      </LinearGradient>
+    </View>
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -326,8 +399,11 @@ export default function DirectSalesScreen() {
                   {catItems.map((item, index) => (
                     <Animated.View key={item.id} entering={FadeInUp.delay(200 + index * 40).springify()} style={{ width: CARD_WIDTH }}>
                       <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
-                        <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
+                        <Pressable onPress={() => openGallery(item)}>
                           <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
+                          <View style={styles.cardImageOverlay}>
+                            <Ionicons name="expand-outline" size={16} color="#FFF" />
+                          </View>
                         </Pressable>
                         <View style={styles.cardInfo}>
                           {item.size ? (
@@ -335,6 +411,9 @@ export default function DirectSalesScreen() {
                               {t("size", language)}: {item.size}
                             </Text>
                           ) : <View style={{ flex: 1 }} />}
+                          <Pressable onPress={() => { setStoryCardItem(item); }} style={styles.storyCardBtn}>
+                            <MaterialCommunityIcons name="card-text-outline" size={16} color={colors.primary} />
+                          </Pressable>
                           <Pressable onPress={() => shareViaWhatsApp(item)} style={styles.shareBtn}>
                             <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
                           </Pressable>
@@ -352,8 +431,11 @@ export default function DirectSalesScreen() {
             {filteredItems.map((item, index) => (
               <Animated.View key={item.id} entering={FadeInUp.delay(100 + index * 40).springify()} style={{ width: CARD_WIDTH }}>
                 <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
-                  <Pressable onPress={() => setZoomImageUri(item.imageUri)}>
+                  <Pressable onPress={() => openGallery(item)}>
                     <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
+                    <View style={styles.cardImageOverlay}>
+                      <Ionicons name="expand-outline" size={16} color="#FFF" />
+                    </View>
                   </Pressable>
                   <View style={styles.cardInfo}>
                     {item.size ? (
@@ -361,6 +443,9 @@ export default function DirectSalesScreen() {
                         {t("size", language)}: {item.size}
                       </Text>
                     ) : <View style={{ flex: 1 }} />}
+                    <Pressable onPress={() => { setStoryCardItem(item); }} style={styles.storyCardBtn}>
+                      <MaterialCommunityIcons name="card-text-outline" size={16} color={colors.primary} />
+                    </Pressable>
                     <Pressable onPress={() => shareViaWhatsApp(item)} style={styles.shareBtn}>
                       <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
                     </Pressable>
@@ -373,13 +458,98 @@ export default function DirectSalesScreen() {
         )}
       </ScrollView>
 
-      <Modal visible={!!zoomImageUri} transparent animationType="fade" onRequestClose={() => setZoomImageUri(null)}>
-        <View style={styles.zoomOverlay}>
-          <Pressable onPress={() => setZoomImageUri(null)} style={styles.zoomCloseBtn}>
-            <Ionicons name="close" size={28} color="#FFF" />
-          </Pressable>
-          {zoomImageUri && (
-            <Image source={{ uri: zoomImageUri }} style={styles.zoomImage} contentFit="contain" />
+      <Modal visible={galleryVisible} transparent animationType="fade" onRequestClose={() => setGalleryVisible(false)}>
+        <View style={galleryStyles.galleryOverlay}>
+          <View style={[galleryStyles.galleryHeader, { paddingTop: topInset + 8 }]}>
+            <Pressable onPress={() => setGalleryVisible(false)} style={galleryStyles.galleryCloseBtn}>
+              <Ionicons name="close" size={26} color="#FFF" />
+            </Pressable>
+            <Text style={galleryStyles.galleryCounter}>
+              {filteredItems.length > 0 ? `${galleryIndex + 1} ${t("productOf", language)} ${filteredItems.length}` : ""}
+            </Text>
+            <View style={{ width: 44 }} />
+          </View>
+          <FlatList
+            ref={galleryRef}
+            data={filteredItems}
+            renderItem={renderGalleryItem}
+            keyExtractor={item => item.id}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            initialScrollIndex={galleryIndex}
+            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+            onMomentumScrollEnd={(e) => {
+              const idx = Math.round(e.nativeEvent.contentOffset.x / width);
+              setGalleryIndex(idx);
+            }}
+          />
+        </View>
+      </Modal>
+
+      <Modal visible={!!storyCardItem} transparent animationType="slide" onRequestClose={() => setStoryCardItem(null)}>
+        <View style={galleryStyles.storyOverlay}>
+          <View style={[galleryStyles.storyHeader, { paddingTop: topInset + 8 }]}>
+            <Pressable onPress={() => setStoryCardItem(null)} style={galleryStyles.galleryCloseBtn}>
+              <Ionicons name="close" size={26} color="#FFF" />
+            </Pressable>
+            <Text style={galleryStyles.storyHeaderTitle}>{t("createStoryCard", language)}</Text>
+            <View style={{ width: 44 }} />
+          </View>
+          {storyCardItem && (
+            <View style={galleryStyles.storyCardContainer}>
+              <View style={[galleryStyles.storyCard, { width: STORY_WIDTH, height: STORY_HEIGHT }]}>
+                <Image source={{ uri: storyCardItem.imageUri }} style={galleryStyles.storyCardImage} contentFit="cover" />
+                <LinearGradient
+                  colors={["rgba(0,0,0,0.4)", "transparent", "transparent", "rgba(0,0,0,0.7)"]}
+                  locations={[0, 0.25, 0.6, 1]}
+                  style={galleryStyles.storyCardGradient}
+                >
+                  <View style={galleryStyles.storyCardTop}>
+                    <View style={galleryStyles.storyLogoBadge}>
+                      <Image source={rivaLogo} style={galleryStyles.storyLogoImg} contentFit="cover" />
+                    </View>
+                    <View>
+                      <Text style={galleryStyles.storyBrandName}>RIVA</Text>
+                      <Text style={galleryStyles.storyBrandSub}>{t("exclusiveCollection", language)}</Text>
+                    </View>
+                  </View>
+                  <View style={galleryStyles.storyCardBottom}>
+                    {storyCardItem.title ? (
+                      <Text style={galleryStyles.storyProductTitle}>{storyCardItem.title}</Text>
+                    ) : null}
+                    <View style={galleryStyles.storyInfoRow}>
+                      {storyCardItem.size ? (
+                        <View style={galleryStyles.storyInfoPill}>
+                          <Text style={galleryStyles.storyInfoPillText}>{t("size", language)}: {storyCardItem.size}</Text>
+                        </View>
+                      ) : null}
+                      {storyCardItem.price ? (
+                        <View style={[galleryStyles.storyInfoPill, { backgroundColor: "#F472B6" }]}>
+                          <Text style={galleryStyles.storyInfoPillText}>{storyCardItem.price}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <View style={galleryStyles.storyCTARow}>
+                      <View style={galleryStyles.storyCTABtn}>
+                        <Text style={galleryStyles.storyCTAText}>{t("orderNow", language)}</Text>
+                        <Ionicons name="logo-whatsapp" size={16} color="#FFF" />
+                      </View>
+                    </View>
+                  </View>
+                </LinearGradient>
+              </View>
+              <View style={galleryStyles.storyShareRow}>
+                <Pressable onPress={() => { if (storyCardItem) shareViaWhatsApp(storyCardItem); }} style={[galleryStyles.storyShareBtn, { backgroundColor: "#25D366" }]}>
+                  <Ionicons name="logo-whatsapp" size={20} color="#FFF" />
+                  <Text style={galleryStyles.storyShareBtnText}>{t("whatsapp", language)}</Text>
+                </Pressable>
+                <Pressable onPress={() => { if (storyCardItem) shareProduct(storyCardItem); }} style={[galleryStyles.storyShareBtn, { backgroundColor: colors.primary }]}>
+                  <Ionicons name="share-outline" size={20} color="#FFF" />
+                  <Text style={galleryStyles.storyShareBtnText}>{t("shareProduct", language)}</Text>
+                </Pressable>
+              </View>
+            </View>
           )}
         </View>
       </Modal>
@@ -638,6 +808,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  storyCardBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardImageOverlay: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   cardSize: {
     fontSize: 11,
     fontFamily: "Poppins_400Regular",
@@ -673,26 +861,227 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
     lineHeight: 22,
   },
-  zoomOverlay: {
+});
+
+const galleryStyles = StyleSheet.create({
+  galleryOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.9)",
-    justifyContent: "center",
+    backgroundColor: "#000",
+  },
+  galleryHeader: {
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    zIndex: 10,
   },
-  zoomImage: {
-    width: "90%",
-    height: "80%",
-  },
-  zoomCloseBtn: {
-    position: "absolute",
-    top: 60,
-    right: 20,
+  galleryCloseBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 10,
+  },
+  galleryCounter: {
+    fontSize: 15,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#FFF",
+  },
+  gallerySlide: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  galleryFullImage: {
+    width: "100%",
+    height: "100%",
+  },
+  galleryInfoGradient: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 200,
+    justifyContent: "flex-end",
+  },
+  galleryInfoContent: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  galleryItemTitle: {
+    fontSize: 20,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFF",
+    marginBottom: 8,
+  },
+  galleryInfoRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 12,
+  },
+  galleryInfoBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  galleryInfoBadgeText: {
+    fontSize: 13,
+    fontFamily: "Poppins_500Medium",
+    color: "#FFF",
+  },
+  galleryActions: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  galleryActionBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  storyOverlay: {
+    flex: 1,
+    backgroundColor: "#111",
+  },
+  storyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  storyHeaderTitle: {
+    fontSize: 16,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#FFF",
+  },
+  storyCardContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingBottom: 20,
+  },
+  storyCard: {
+    borderRadius: 20,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  storyCardImage: {
+    width: "100%",
+    height: "100%",
+  },
+  storyCardGradient: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "space-between",
+    padding: 20,
+  },
+  storyCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  storyLogoBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    overflow: "hidden",
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.6)",
+  },
+  storyLogoImg: {
+    width: "100%",
+    height: "100%",
+  },
+  storyBrandName: {
+    fontSize: 18,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFF",
+    letterSpacing: 3,
+  },
+  storyBrandSub: {
+    fontSize: 11,
+    fontFamily: "Poppins_400Regular",
+    color: "rgba(255,255,255,0.8)",
+  },
+  storyCardBottom: {
+    gap: 10,
+  },
+  storyProductTitle: {
+    fontSize: 22,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFF",
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+  storyInfoRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  storyInfoPill: {
+    backgroundColor: "rgba(255,255,255,0.25)",
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  storyInfoPillText: {
+    fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#FFF",
+  },
+  storyCTARow: {
+    flexDirection: "row",
+    marginTop: 4,
+  },
+  storyCTABtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#25D366",
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 24,
+  },
+  storyCTAText: {
+    fontSize: 14,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFF",
+  },
+  storyShareRow: {
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    justifyContent: "center",
+  },
+  storyShareBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 24,
+  },
+  storyShareBtnText: {
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#FFF",
   },
 });

@@ -16,7 +16,7 @@ Preferred communication style: Simple, everyday language.
   - `index.tsx` — Home screen with menu navigation
   - `track-orders.tsx` — Order tracking with tracking number input and simulated step progress
   - `latest-orders.tsx` — Staff management panel with order creation, pinned orders (redesigned with actions menu, replace items, cancel-to-direct-sales flow, manual received item count), accounting system
-  - `direct-sales.tsx` — Grid display of direct sale items with price, size, and type fields
+  - `direct-sales.tsx` — Grid display of direct sale items with price, size, and type fields. Professional photo gallery with fullscreen swipe view, 9:16 story card generator, and social media sharing
   - `size-guide.tsx` — SHEIN size guide with charts for clothes, shoes, accessories, and makeup
   - `contact.tsx` — Social media links (Facebook, Instagram, WhatsApp)
 - **State Management**: React Query (`@tanstack/react-query`) for server state; React `useState` for local state
@@ -50,6 +50,10 @@ Preferred communication style: Simple, everyday language.
 - **Connection**: Requires `DATABASE_URL` environment variable for PostgreSQL connection
 - **Security**: Staff passwords are hashed using SHA-256 (expo-crypto) before storage. Input sanitization applied to customer data. Phone number and price validation enforced.
 - **Data Backup**: Device-based backup/restore system stores all app data (orders, direct sales, reserved products, staff) to PostgreSQL via `/api/backup` endpoint. Accessible from staff management panel (admin only).
+- **Cloud Sync**: Visual sync status indicator with last sync timestamp, quick sync button, and online/offline detection (30-second polling to `/api/health`)
+- **WhatsApp Templates**: Pre-built WhatsApp message templates for order confirmation, shipping updates, and delivery notifications. Opens WhatsApp with pre-filled customer-specific messages.
+- **Data Export**: CSV export of all orders with customer details, totals, status, and tracking numbers. Uses expo-file-system + expo-sharing on mobile, Blob download on web.
+- **Offline Mode**: Network status detection with visual offline banner. Disables sync when offline.
 - **Utilities**: `utils/hash.ts` provides `hashPassword`, `sanitizeInput`, `validatePhoneNumber`, `validatePrice` helper functions
 
 ### Shared Code
