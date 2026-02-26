@@ -314,149 +314,149 @@ export default function DirectSalesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.headerImageWrapper}>
-        <Image source={headerDirectBg} style={styles.headerBgImage} contentFit="cover" />
-        <LinearGradient
-          colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)", isDark ? "#050E3C" : colors.background]}
-          style={styles.headerGradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-        />
-        <View style={[styles.headerOverlay, { paddingTop: topInset + 12 }]}>
-          <View style={styles.headerRowImg}>
-            <Pressable onPress={() => router.back()} style={styles.backButton}>
-              <Ionicons name={isAr ? "chevron-forward" : "chevron-back"} size={24} color="#FFF" />
-            </Pressable>
-            <View style={styles.headerCenter}>
-              <Text style={styles.headerTitleImg}>{t("directSales", language)}</Text>
-              <Text style={styles.headerSub}>RIVA</Text>
-            </View>
-            <View style={{ width: 40 }} />
-          </View>
-          <View style={styles.statsRow}>
-            <View style={[styles.statBadge, { backgroundColor: "rgba(0,0,0,0.35)" }]}>
-              <Text style={styles.statNumber}>{items.length}</Text>
-              <Text style={styles.statLabel}>{isAr ? "منتج" : "Items"}</Text>
-            </View>
-            <View style={[styles.statBadge, { backgroundColor: "rgba(0,0,0,0.35)" }]}>
-              <Text style={styles.statNumber}>
-                {Object.keys(categoryCounts).filter(k => k !== "all" && categoryCounts[k] > 0).length}
-              </Text>
-              <Text style={styles.statLabel}>{isAr ? "تصنيف" : "Categories"}</Text>
-            </View>
-          </View>
-        </View>
-      </View>
-
-      <Animated.View entering={FadeInDown.delay(80).springify()}>
-        <Pressable
-          onPress={() => { if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); Linking.openURL("https://wa.me/9647783371599"); }}
-          style={styles.whatsappBanner}
-        >
-          <LinearGradient
-            colors={["#25D366", "#128C7E"]}
-            style={styles.whatsappBannerGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-          >
-            <View style={styles.whatsappBannerContent}>
-              <View style={styles.whatsappIconCircle}>
-                <Ionicons name="logo-whatsapp" size={22} color="#FFF" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.whatsappBannerTitle}>
-                  {isAr ? "للحجز والاستفسار راسلونا الان" : "Contact us now for booking & inquiries"}
-                </Text>
-                <Text style={styles.whatsappBannerSub}>
-                  مجموعة ريفا ⁞ Riva للتسوق
-                </Text>
-              </View>
-              <Ionicons name="arrow-forward-circle" size={24} color="rgba(255,255,255,0.8)" />
-            </View>
-          </LinearGradient>
-        </Pressable>
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(120).springify()}>
-        <View style={styles.deliveryNoticeContainer}>
-          <LinearGradient
-            colors={["#10B981", "#059669"]}
-            style={styles.deliveryNotice}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-          >
-            <View style={styles.deliveryNoticeIcon}>
-              <Ionicons name="rocket-outline" size={20} color="#FFF" />
-            </View>
-            <Text style={styles.deliveryNoticeText}>
-              {isAr ? "مدة التوصيل خلال يومان فقط" : "Delivery within 2 days only"}
-            </Text>
-            <Ionicons name="flash" size={18} color="#FDE68A" />
-          </LinearGradient>
-        </View>
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(150).springify()}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryScroll}
-        >
-          {SALE_CATEGORIES.map((cat) => {
-            const count = categoryCounts[cat.key] || 0;
-            const isActive = selectedCategory === cat.key;
-            if (cat.key !== "all" && count === 0) return null;
-            return (
-              <Pressable
-                key={cat.key}
-                onPress={() => { haptic(); setSelectedCategory(cat.key); }}
-                style={[
-                  styles.categoryChip,
-                  {
-                    backgroundColor: isActive ? colors.primary : colors.card,
-                    borderColor: isActive ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={cat.icon}
-                  size={18}
-                  color={isActive ? colors.textLight : colors.textSecondary}
-                />
-                <Text style={[
-                  styles.categoryChipText,
-                  { color: isActive ? colors.textLight : colors.text },
-                ]}>
-                  {cat.key === "all"
-                    ? (isAr ? cat.labelAr : cat.labelEn)
-                    : t(cat.key as any, language)}
-                </Text>
-                <View style={[
-                  styles.categoryCount,
-                  { backgroundColor: isActive ? "rgba(255,255,255,0.25)" : colors.primaryLight + "20" },
-                ]}>
-                  <Text style={[
-                    styles.categoryCountText,
-                    { color: isActive ? colors.textLight : colors.primary },
-                  ]}>
-                    {count}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </Animated.View>
-
       <ScrollView
-        contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset + 20 }]}
+        contentContainerStyle={{ paddingBottom: bottomInset + 20 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
+        <View style={styles.headerImageWrapper}>
+          <Image source={headerDirectBg} style={styles.headerBgImage} contentFit="cover" />
+          <LinearGradient
+            colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)", isDark ? "#050E3C" : colors.background]}
+            style={styles.headerGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+          />
+          <View style={[styles.headerOverlay, { paddingTop: topInset + 12 }]}>
+            <View style={styles.headerRowImg}>
+              <Pressable onPress={() => router.back()} style={styles.backButton}>
+                <Ionicons name={isAr ? "chevron-forward" : "chevron-back"} size={24} color="#FFF" />
+              </Pressable>
+              <View style={styles.headerCenter}>
+                <Text style={styles.headerTitleImg}>{t("directSales", language)}</Text>
+                <Text style={styles.headerSub}>RIVA</Text>
+              </View>
+              <View style={{ width: 40 }} />
+            </View>
+            <View style={styles.statsRow}>
+              <View style={[styles.statBadge, { backgroundColor: "rgba(0,0,0,0.35)" }]}>
+                <Text style={styles.statNumber}>{items.length}</Text>
+                <Text style={styles.statLabel}>{isAr ? "منتج" : "Items"}</Text>
+              </View>
+              <View style={[styles.statBadge, { backgroundColor: "rgba(0,0,0,0.35)" }]}>
+                <Text style={styles.statNumber}>
+                  {Object.keys(categoryCounts).filter(k => k !== "all" && categoryCounts[k] > 0).length}
+                </Text>
+                <Text style={styles.statLabel}>{isAr ? "تصنيف" : "Categories"}</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        <Animated.View entering={FadeInDown.delay(80).springify()}>
+          <Pressable
+            onPress={() => { if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); Linking.openURL("https://wa.me/9647783371599"); }}
+            style={styles.whatsappBanner}
+          >
+            <LinearGradient
+              colors={["#25D366", "#128C7E"]}
+              style={styles.whatsappBannerGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+            >
+              <View style={styles.whatsappBannerContent}>
+                <View style={styles.whatsappIconCircle}>
+                  <Ionicons name="logo-whatsapp" size={22} color="#FFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.whatsappBannerTitle}>
+                    {isAr ? "للحجز والاستفسار راسلونا الان" : "Contact us now for booking & inquiries"}
+                  </Text>
+                  <Text style={styles.whatsappBannerSub}>
+                    مجموعة ريفا ⁞ Riva للتسوق
+                  </Text>
+                </View>
+                <Ionicons name="arrow-forward-circle" size={24} color="rgba(255,255,255,0.8)" />
+              </View>
+            </LinearGradient>
+          </Pressable>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(120).springify()}>
+          <View style={styles.deliveryNoticeContainer}>
+            <LinearGradient
+              colors={["#10B981", "#059669"]}
+              style={styles.deliveryNotice}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+            >
+              <View style={styles.deliveryNoticeIcon}>
+                <Ionicons name="rocket-outline" size={20} color="#FFF" />
+              </View>
+              <Text style={styles.deliveryNoticeText}>
+                {isAr ? "مدة التوصيل خلال يومان فقط" : "Delivery within 2 days only"}
+              </Text>
+              <Ionicons name="flash" size={18} color="#FDE68A" />
+            </LinearGradient>
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(150).springify()}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryScroll}
+          >
+            {SALE_CATEGORIES.map((cat) => {
+              const count = categoryCounts[cat.key] || 0;
+              const isActive = selectedCategory === cat.key;
+              if (cat.key !== "all" && count === 0) return null;
+              return (
+                <Pressable
+                  key={cat.key}
+                  onPress={() => { haptic(); setSelectedCategory(cat.key); }}
+                  style={[
+                    styles.categoryChip,
+                    {
+                      backgroundColor: isActive ? colors.primary : colors.card,
+                      borderColor: isActive ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name={cat.icon}
+                    size={18}
+                    color={isActive ? colors.textLight : colors.textSecondary}
+                  />
+                  <Text style={[
+                    styles.categoryChipText,
+                    { color: isActive ? colors.textLight : colors.text },
+                  ]}>
+                    {cat.key === "all"
+                      ? (isAr ? cat.labelAr : cat.labelEn)
+                      : t(cat.key as any, language)}
+                  </Text>
+                  <View style={[
+                    styles.categoryCount,
+                    { backgroundColor: isActive ? "rgba(255,255,255,0.25)" : colors.primaryLight + "20" },
+                  ]}>
+                    <Text style={[
+                      styles.categoryCountText,
+                      { color: isActive ? colors.textLight : colors.primary },
+                    ]}>
+                      {count}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </Animated.View>
+
         {filteredItems.length === 0 ? (
-          <View style={styles.emptyState}>
+          <View style={[styles.listContent, styles.emptyState]}>
             <MaterialCommunityIcons name="storefront-outline" size={64} color={colors.primaryLight} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("noItems", language)}</Text>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
@@ -467,7 +467,7 @@ export default function DirectSalesScreen() {
           SALE_CATEGORIES.filter(cat => cat.key !== "all" && (categoryCounts[cat.key] || 0) > 0).map((cat, catIdx) => {
             const catItems = items.filter(item => getCategoryForItem(item) === cat.key);
             return (
-              <Animated.View key={cat.key} entering={FadeInDown.delay(150 + catIdx * 80).springify()}>
+              <Animated.View key={cat.key} entering={FadeInDown.delay(150 + catIdx * 80).springify()} style={styles.listContent}>
                 <View style={[styles.sectionHeader, { flexDirection: isAr ? "row-reverse" : "row" }]}>
                   <View style={[styles.sectionIconBox, { backgroundColor: colors.primary + "15" }]}>
                     <MaterialCommunityIcons name={cat.icon} size={20} color={colors.primary} />
@@ -491,14 +491,16 @@ export default function DirectSalesScreen() {
             );
           })
         ) : (
-          <CategoryCarousel
-            items={filteredItems}
-            onPress={openGallery}
-            onWhatsApp={shareViaWhatsApp}
-            onStoryCard={(item) => setStoryCardItem(item)}
-            colors={colors}
-            language={language}
-          />
+          <View style={styles.listContent}>
+            <CategoryCarousel
+              items={filteredItems}
+              onPress={openGallery}
+              onWhatsApp={shareViaWhatsApp}
+              onStoryCard={(item) => setStoryCardItem(item)}
+              colors={colors}
+              language={language}
+            />
+          </View>
         )}
       </ScrollView>
 
