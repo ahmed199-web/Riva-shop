@@ -643,6 +643,7 @@ export default function LatestOrdersScreen() {
   const [saleCustomSize, setSaleCustomSize] = useState("");
   const [salePrice, setSalePrice] = useState("");
   const [existingSales, setExistingSales] = useState<{ id: string; imageUri: string; title: string; price: string; size?: string; quantity?: number; category?: string }[]>([]);
+  const [saleCategoryFilter, setSaleCategoryFilter] = useState("all");
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
   const [editSalePrice, setEditSalePrice] = useState("");
   const [editSaleSize, setEditSaleSize] = useState("");
@@ -1508,7 +1509,7 @@ export default function LatestOrdersScreen() {
       title: t(saleType as any, language),
       category: saleType,
       size: saleSize === "غير ذلك" ? saleCustomSize || saleSize : saleSize,
-      price: "0",
+      price: salePrice.trim() || "0",
     }));
     try {
       const stored = await AsyncStorage.getItem("riva_direct_sales");
@@ -3476,6 +3477,18 @@ export default function LatestOrdersScreen() {
               />
             )}
 
+            <Text style={[styles.formLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
+              {t("price", language)}
+            </Text>
+            <TextInput
+              style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+              value={salePrice}
+              onChangeText={setSalePrice}
+              placeholder={isAr ? "ادخل السعر (اختياري)" : "Enter price (optional)"}
+              placeholderTextColor={colors.textSecondary}
+              keyboardType="numeric"
+            />
+
             <Pressable
               onPress={submitDirectSale}
               style={[styles.submitButton, { backgroundColor: colors.primary }]}
@@ -3491,7 +3504,27 @@ export default function LatestOrdersScreen() {
                 <Text style={[styles.sectionLabel, { color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 12 }]}>
                   {t("directSales", language)} ({existingSales.length})
                 </Text>
-                {ORDER_CATEGORIES.map((cat) => {
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4, marginBottom: 14 }}>
+                  {[{ key: "all", icon: "view-grid-outline" as const }, ...ORDER_CATEGORIES].map((cat) => {
+                    const count = cat.key === "all" ? existingSales.length : existingSales.filter(s => (s.category || s.title) === cat.key || (!s.category && s.title === t(cat.key as any, language))).length;
+                    if (cat.key !== "all" && count === 0) return null;
+                    const isActive = saleCategoryFilter === cat.key;
+                    return (
+                      <Pressable
+                        key={cat.key}
+                        onPress={() => { haptic(); setSaleCategoryFilter(cat.key); }}
+                        style={[styles.categoryPill, { backgroundColor: isActive ? colors.primary : colors.card, borderColor: isActive ? colors.primary : colors.border }]}
+                      >
+                        <MaterialCommunityIcons name={cat.icon} size={16} color={isActive ? colors.textLight : colors.textSecondary} />
+                        <Text style={[styles.categoryPillText, { color: isActive ? colors.textLight : colors.textSecondary, fontSize: 11 }]}>
+                          {cat.key === "all" ? (isAr ? "الكل" : "All") : t(cat.key as any, language)}
+                        </Text>
+                        <Text style={{ fontSize: 10, fontFamily: "Poppins_700Bold", color: isActive ? colors.textLight : colors.primary }}>{count}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+                {(saleCategoryFilter === "all" ? ORDER_CATEGORIES : ORDER_CATEGORIES.filter(c => c.key === saleCategoryFilter)).map((cat) => {
                   const catSales = existingSales.filter(s => (s.category || s.title) === cat.key || (!s.category && s.title === t(cat.key as any, language)));
                   if (catSales.length === 0) return null;
                   const catInfo = ORDER_CATEGORIES.find(c => c.key === cat.key);
@@ -3513,7 +3546,7 @@ export default function LatestOrdersScreen() {
                           const cardW = (width - 64) / 2;
                           return (
                             <View key={sale.id} style={{ width: cardW, borderRadius: 12, overflow: "hidden", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-                              <Image source={{ uri: sale.imageUri }} style={{ width: cardW, height: cardW }} contentFit="cover" />
+                              <Image source={{ uri: sale.imageUri }} style={{ width: cardW, height: cardW * (4/3) }} contentFit="cover" />
                               <Pressable
                                 onPress={() => {
                                   haptic();
@@ -3531,14 +3564,14 @@ export default function LatestOrdersScreen() {
                                 <Ionicons name="close" size={14} color="#FFF" />
                               </Pressable>
                               <View style={{ padding: 8, gap: 3 }}>
+                                {sale.price && sale.price !== "0" ? (
+                                  <Text style={{ fontSize: 12, fontFamily: "Poppins_700Bold", color: colors.primary, textAlign: "right" }}>
+                                    {Number(sale.price).toLocaleString()} {t("dinar", language)}
+                                  </Text>
+                                ) : null}
                                 {sale.size ? (
                                   <Text style={{ fontSize: 11, fontFamily: "Poppins_500Medium", color: colors.textSecondary, textAlign: "right" }} numberOfLines={1}>
                                     {sale.size}
-                                  </Text>
-                                ) : null}
-                                {sale.price && sale.price !== "0" ? (
-                                  <Text style={{ fontSize: 12, fontFamily: "Poppins_700Bold", color: colors.primary, textAlign: "right" }}>
-                                    {sale.price} {t("dinar", language)}
                                   </Text>
                                 ) : null}
                               </View>
