@@ -98,7 +98,7 @@ export default function WelcomeScreen() {
       </View>
 
       <Animated.View entering={FadeInUp.delay(900).duration(600)} style={styles.sliderArea}>
-        <View style={[styles.sliderTrack, { direction: "ltr" }]}>
+        <View style={styles.sliderTrack}>
           <Animated.Text style={[styles.sliderText, textOpacityStyle]}>
             {t("slideToStart", language)}
           </Animated.Text>
