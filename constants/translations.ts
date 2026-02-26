@@ -88,6 +88,8 @@ const translations = {
   size: { ar: "القياس", en: "Size" },
   quantity: { ar: "العدد", en: "Quantity" },
   totalCost: { ar: "الحساب الكلي", en: "Total Cost" },
+  discount: { ar: "الخصم", en: "Discount" },
+  totalAfterDiscount: { ar: "المجموع بعد الخصم", en: "Total After Discount" },
   totalItems: { ar: "عدد البضاعة الكلي", en: "Total Items" },
   addProduct: { ar: "إضافة منتج", en: "Add Product" },
   clothes: { ar: "ملابس", en: "Clothes" },

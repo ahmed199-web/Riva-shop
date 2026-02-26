@@ -92,6 +92,7 @@ interface FullOrder {
   totalCost: number;
   totalItems: number;
   deliveryFee: number;
+  discount?: number;
   accountPlatform?: string;
   accountScreenshot?: string;
   date: string;
@@ -468,6 +469,16 @@ function AdminOrderCard({
               {item.deliveryFee || 0}
             </Text>
           </View>
+          {(item.discount && item.discount > 0) ? (
+            <View style={[styles.totalBox, { backgroundColor: "#F472B6" + "15" }]}>
+              <Text style={[styles.totalLabel, { color: "#F472B6" }]}>
+                {t("discount", language)}
+              </Text>
+              <Text style={[styles.totalValue, { color: "#F472B6" }]}>
+                -{item.discount}
+              </Text>
+            </View>
+          ) : null}
           <View style={[styles.totalBox, { backgroundColor: colors.primaryLight + "20" }]}>
             <Text style={[styles.totalLabel, { color: colors.textSecondary }]}>
               {t("totalItems", language)}
@@ -648,6 +659,7 @@ export default function LatestOrdersScreen() {
   const [selectedReplaceItems, setSelectedReplaceItems] = useState<string[]>([]);
   const [newReplaceProducts, setNewReplaceProducts] = useState<ProductItem[]>([]);
   const [replaceDeliveryFee, setReplaceDeliveryFee] = useState(5000);
+  const [replaceDiscount, setReplaceDiscount] = useState(0);
   const [receivedItemCount, setReceivedItemCount] = useState(0);
   const [cancelDirectSaleVisible, setCancelDirectSaleVisible] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState<FullOrder | null>(null);
@@ -922,6 +934,7 @@ export default function LatestOrdersScreen() {
   const [formPhone2, setFormPhone2] = useState("");
   const [formProducts, setFormProducts] = useState<ProductItem[]>([]);
   const [formDeliveryFee, setFormDeliveryFee] = useState("5000");
+  const [formDiscount, setFormDiscount] = useState("0");
   const [formAccountPlatform, setFormAccountPlatform] = useState("");
   const [formAccountScreenshot, setFormAccountScreenshot] = useState("");
 
@@ -929,7 +942,9 @@ export default function LatestOrdersScreen() {
     (sum, p) => sum + p.price * p.quantity,
     0
   );
-  const formTotalCost = formProductsCost + (parseInt(formDeliveryFee) || 0);
+  const formTotalCostBeforeDiscount = formProductsCost + (parseInt(formDeliveryFee) || 0);
+  const formDiscountValue = parseInt(formDiscount) || 0;
+  const formTotalCost = formTotalCostBeforeDiscount - formDiscountValue;
   const formTotalItems = formProducts.reduce((sum, p) => sum + p.quantity, 0);
 
   const loadOrders = useCallback(async () => {
@@ -976,6 +991,7 @@ export default function LatestOrdersScreen() {
     setFormPhone2("");
     setFormProducts([]);
     setFormDeliveryFee("5000");
+    setFormDiscount("0");
     setFormAccountPlatform("");
     setFormAccountScreenshot("");
     setEditingOrderId(null);
@@ -999,6 +1015,7 @@ export default function LatestOrdersScreen() {
     setFormPhone2(order.customerPhone2);
     setFormProducts(order.products.map(p => ({ ...p })));
     setFormDeliveryFee((order.deliveryFee || 0).toString());
+    setFormDiscount((order.discount || 0).toString());
     setFormAccountPlatform(order.accountPlatform || "");
     setFormAccountScreenshot(order.accountScreenshot || "");
     setModalVisible(true);
@@ -1083,7 +1100,8 @@ export default function LatestOrdersScreen() {
       0
     );
     const deliveryFee = parseInt(formDeliveryFee) || 0;
-    const totalCost = productsCost + deliveryFee;
+    const discountVal = parseInt(formDiscount) || 0;
+    const totalCost = productsCost + deliveryFee - discountVal;
     const totalItems = formProducts.reduce((sum, p) => sum + p.quantity, 0);
 
     const finalProducts = formProducts.map(p => ({
@@ -1114,6 +1132,7 @@ export default function LatestOrdersScreen() {
         totalCost,
         totalItems,
         deliveryFee,
+        discount: discountVal > 0 ? discountVal : undefined,
         accountPlatform: formAccountPlatform || undefined,
         accountScreenshot: formAccountScreenshot || undefined,
         date: existingOrder?.date || (() => { const d = new Date(); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; })(),
@@ -1151,6 +1170,7 @@ export default function LatestOrdersScreen() {
       totalCost,
       totalItems,
       deliveryFee,
+      discount: discountVal > 0 ? discountVal : undefined,
       accountPlatform: formAccountPlatform || undefined,
       accountScreenshot: formAccountScreenshot || undefined,
       date: (() => { const d = new Date(); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; })(),
@@ -1554,7 +1574,7 @@ export default function LatestOrdersScreen() {
     await AsyncStorage.setItem(ORDER_SEQ_KEY, seq.toString());
     const oldItems = replaceOrder.products.filter(p => selectedReplaceItems.includes(p.id));
     const oldTotal = oldItems.reduce((sum, p) => sum + (p.price * p.quantity), 0);
-    const newTotal = newReplaceProducts.reduce((sum, p) => sum + (p.price * p.quantity), 0);
+    const newTotal = newReplaceProducts.reduce((sum, p) => sum + (p.price * p.quantity), 0) - replaceDiscount;
 
     const now = new Date();
     const dateStr = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
@@ -1580,6 +1600,7 @@ export default function LatestOrdersScreen() {
       totalCost: newTotal,
       totalItems: newReplaceProducts.reduce((sum, p) => sum + p.quantity, 0),
       deliveryFee: replaceDeliveryFee,
+      discount: replaceDiscount > 0 ? replaceDiscount : undefined,
       accountPlatform: replaceOrder.accountPlatform,
       accountScreenshot: replaceOrder.accountScreenshot,
       date: dateStr,
@@ -1598,6 +1619,7 @@ export default function LatestOrdersScreen() {
     setReplaceOrder(null);
     setSelectedReplaceItems([]);
     setNewReplaceProducts([]);
+    setReplaceDiscount(0);
     Alert.alert(
       t("replacementCreated", language),
       `${t("priceDifference", language)}: ${newTotal - oldTotal}`
@@ -2711,9 +2733,36 @@ export default function LatestOrdersScreen() {
                   {t("totalCost", language)}
                 </Text>
                 <Text style={[styles.totalItemValue, { color: colors.primary, fontSize: 22, fontFamily: "Poppins_700Bold" as const }]}>
-                  {formTotalCost}
+                  {formTotalCostBeforeDiscount}
                 </Text>
               </View>
+              <View style={[styles.totalDividerH, { backgroundColor: colors.border }]} />
+              <View style={[styles.totalsRow, { flexDirection: isAr ? "row-reverse" : "row", alignItems: "center" }]}>
+                <Text style={[styles.totalItemLabel, { color: "#F472B6" }]}>
+                  {t("discount", language)}
+                </Text>
+                <TextInput
+                  style={[styles.discountInput, { color: "#F472B6", borderColor: "#F472B6" + "40", backgroundColor: "#F472B6" + "10" }]}
+                  keyboardType="numeric"
+                  value={formDiscount}
+                  onChangeText={setFormDiscount}
+                  placeholder="0"
+                  placeholderTextColor={colors.textSecondary}
+                />
+              </View>
+              {formDiscountValue > 0 && (
+                <>
+                  <View style={[styles.totalDividerH, { backgroundColor: "#F472B6" + "30" }]} />
+                  <View style={[styles.totalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                    <Text style={[styles.totalItemLabel, { color: "#F472B6", fontFamily: "Poppins_700Bold" as const }]}>
+                      {t("totalAfterDiscount", language)}
+                    </Text>
+                    <Text style={[styles.totalItemValue, { color: "#F472B6", fontSize: 22, fontFamily: "Poppins_700Bold" as const }]}>
+                      {formTotalCost}
+                    </Text>
+                  </View>
+                </>
+              )}
             </View>
 
             <Text
@@ -3936,6 +3985,22 @@ export default function LatestOrdersScreen() {
                   </View>
                 )}
 
+                {newReplaceProducts.length > 0 && (
+                  <View style={{ marginBottom: 12 }}>
+                    <Text style={{ fontSize: 14, fontFamily: "Poppins_600SemiBold", color: "#F472B6", textAlign: isAr ? "right" : "left" }}>
+                      {t("discount", language)}
+                    </Text>
+                    <TextInput
+                      style={[styles.replaceInput, { color: "#F472B6", borderColor: "#F472B6" + "40", backgroundColor: "#F472B6" + "10", marginTop: 4 }]}
+                      keyboardType="numeric"
+                      value={String(replaceDiscount)}
+                      onChangeText={(v) => setReplaceDiscount(Number(v) || 0)}
+                      placeholder="0"
+                      placeholderTextColor={colors.textSecondary}
+                    />
+                  </View>
+                )}
+
                 {selectedReplaceItems.length > 0 && newReplaceProducts.length > 0 && (
                   <View style={[styles.receivedSummaryBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, marginBottom: 16 }]}>
                     <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
@@ -3956,10 +4021,18 @@ export default function LatestOrdersScreen() {
                         {replaceDeliveryFee}
                       </Text>
                     </View>
+                    {replaceDiscount > 0 && (
+                      <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                        <Text style={[styles.summaryTotalLabel, { color: "#F472B6" }]}>{t("discount", language)}:</Text>
+                        <Text style={[styles.summaryTotalValue, { color: "#F472B6" }]}>
+                          -{replaceDiscount}
+                        </Text>
+                      </View>
+                    )}
                     <View style={[styles.summaryTotalsRow, { flexDirection: isAr ? "row-reverse" : "row" }]}>
                       <Text style={[styles.summaryTotalLabel, { color: colors.textSecondary }]}>{t("priceDifference", language)}:</Text>
                       <Text style={[styles.summaryTotalValue, { color: colors.primary, fontSize: 22 }]}>
-                        {newReplaceProducts.reduce((sum, p) => sum + (p.price * p.quantity), 0) - replaceOrder.products.filter(p => selectedReplaceItems.includes(p.id)).reduce((sum, p) => sum + (p.price * p.quantity), 0)}
+                        {(newReplaceProducts.reduce((sum, p) => sum + (p.price * p.quantity), 0) - replaceDiscount) - replaceOrder.products.filter(p => selectedReplaceItems.includes(p.id)).reduce((sum, p) => sum + (p.price * p.quantity), 0)}
                       </Text>
                     </View>
                   </View>
@@ -4735,6 +4808,16 @@ const styles = StyleSheet.create({
   totalDividerH: {
     height: 1,
     width: "100%",
+  },
+  discountInput: {
+    borderWidth: 1.5,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    fontSize: 16,
+    fontFamily: "Poppins_600SemiBold",
+    textAlign: "center",
+    minWidth: 90,
   },
   submitButton: {
     paddingVertical: 16,
