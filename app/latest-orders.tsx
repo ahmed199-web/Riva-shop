@@ -3713,23 +3713,24 @@ export default function LatestOrdersScreen() {
                             {productPages > 1 ? ` - ${isAr ? "صفحة" : "page"} ${productPageIdx + 1}` : ""}
                           </Text>
 
-                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
                             {pageProducts.map((p, i) => {
                               const globalIdx = productPageIdx * 12 + i;
-                              const imgSize = (width - 80 - 16) / 3;
+                              const colGap = 6;
+                              const imgSize = Math.floor((width - 48 - 40 - colGap * 2) / 3);
                               return (
-                                <View key={p.id} style={{ width: imgSize, marginBottom: 4 }}>
-                                  <View style={{ borderRadius: 10, overflow: "hidden", borderWidth: 1, borderColor: "#F0F0F0", backgroundColor: "#FAFAFA" }}>
+                                <View key={p.id} style={{ width: imgSize, marginBottom: 6 }}>
+                                  <View style={{ borderRadius: 8, overflow: "hidden", borderWidth: 1, borderColor: "#F0F0F0", backgroundColor: "#FAFAFA" }}>
                                     {p.imageUri ? (
                                       <Image source={{ uri: p.imageUri }} style={{ width: imgSize, height: imgSize }} contentFit="cover" />
                                     ) : (
                                       <View style={{ width: imgSize, height: imgSize, backgroundColor: "#EDE9FE", alignItems: "center", justifyContent: "center" }}>
-                                        <Ionicons name="image-outline" size={24} color="#7C3AED" />
+                                        <Ionicons name="image-outline" size={20} color="#7C3AED" />
                                       </View>
                                     )}
-                                    <View style={{ padding: 6, alignItems: "center" }}>
-                                      <Text style={{ fontSize: 9, fontFamily: "Poppins_600SemiBold", color: "#7C3AED" }}>#{globalIdx + 1}</Text>
-                                      <Text style={{ fontSize: 9, fontFamily: "Poppins_500Medium", color: "#6B7280" }} numberOfLines={1}>
+                                    <View style={{ padding: 4, alignItems: "center" }}>
+                                      <Text style={{ fontSize: 8, fontFamily: "Poppins_600SemiBold", color: "#7C3AED" }}>#{globalIdx + 1}</Text>
+                                      <Text style={{ fontSize: 8, fontFamily: "Poppins_500Medium", color: "#6B7280" }} numberOfLines={1}>
                                         {p.size === "غير ذلك" ? p.customSize || p.size : p.size} | x{p.quantity}
                                       </Text>
                                       <Text style={{ fontSize: 10, fontFamily: "Poppins_700Bold", color: "#7C3AED" }}>{p.price}</Text>
