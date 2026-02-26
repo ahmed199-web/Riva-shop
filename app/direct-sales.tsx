@@ -109,18 +109,11 @@ function CategoryCarousel({
           </View>
         </Pressable>
         <View style={styles.cardInfo}>
-          <View style={{ flex: 1, gap: 2 }}>
-            {item.price && item.price !== "0" ? (
-              <Text style={[styles.cardPrice, { color: colors.primary }]} numberOfLines={1}>
-                {Number(item.price).toLocaleString()} {t("dinar", language)}
-              </Text>
-            ) : null}
-            {item.size ? (
-              <Text style={[styles.cardSize, { color: colors.textSecondary }]} numberOfLines={1}>
-                {t("size", language)}: {item.size}
-              </Text>
-            ) : null}
-          </View>
+          {item.size ? (
+            <Text style={[styles.cardSize, { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
+              {t("size", language)}: {item.size}
+            </Text>
+          ) : <View style={{ flex: 1 }} />}
           <Pressable onPress={() => onStoryCard(item)} style={styles.storyCardBtn}>
             <MaterialCommunityIcons name="card-text-outline" size={16} color={colors.primary} />
           </Pressable>
