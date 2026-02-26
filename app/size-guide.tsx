@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   },
   headerImageWrapper: {
     width: "100%",
-    height: 280,
+    height: 200,
     position: "relative",
   },
   headerBgImage: {
