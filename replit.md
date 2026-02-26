@@ -13,9 +13,9 @@ Preferred communication style: Simple, everyday language.
 ### Frontend (Expo / React Native)
 - **Framework**: Expo SDK 54 with React Native 0.81, using the new architecture (`newArchEnabled: true`)
 - **Routing**: Expo Router (file-based routing) with typed routes. Screens are defined as files in the `app/` directory:
-  - `index.tsx` — Home screen with menu navigation
-  - `track-orders.tsx` — Order tracking with tracking number input and simulated step progress
-  - `latest-orders.tsx` — Staff management panel with order creation, pinned orders (redesigned with actions menu, replace items, cancel-to-direct-sales flow, manual received item count), accounting system
+  - `index.tsx` — Home screen with menu navigation (Direct Sales, Reservations, Size Guide, Contact)
+  - `track-orders.tsx` — Order tracking with tracking number input and simulated step progress (also accessible from manage-orders)
+  - `latest-orders.tsx` — Staff management panel with order creation, pinned orders (redesigned with actions menu, replace items, cancel-to-direct-sales flow, manual received item count), accounting system, shipment tracking (متابعة الشحن) with integrated tracking search and 10-step progress display
   - `direct-sales.tsx` — Grid display of direct sale items with price, size, and type fields. Professional photo gallery with fullscreen swipe view, 9:16 story card generator, and social media sharing
   - `size-guide.tsx` — SHEIN size guide with charts for clothes, shoes, accessories, and makeup
   - `contact.tsx` — Social media links (Facebook, Instagram, WhatsApp)

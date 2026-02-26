@@ -35,7 +35,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
 const bannerImage = require("@/assets/images/banner.png");
-const menuBgTrack = require("@/assets/images/menu-track.jpeg");
 const menuBgLatest = require("@/assets/images/menu-latest.jpg");
 const menuBgDirect = require("@/assets/images/menu-direct.jpg");
 const menuBgContact = require("@/assets/images/menu-contact.jpg");
@@ -215,13 +214,6 @@ export default function HomeScreen() {
 
 
   const menuItems = [
-    {
-      icon: <MaterialCommunityIcons name="truck-delivery-outline" size={26} color="#D4A0E8" />,
-      label: t("trackCustomerOrders", language),
-      subtitle: t("trackSubtitle", language),
-      route: "/track-orders" as const,
-      bg: menuBgTrack,
-    },
     {
       icon: <MaterialCommunityIcons name="shopping-outline" size={26} color="#D4A0E8" />,
       label: t("directSales", language),
