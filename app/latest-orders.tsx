@@ -362,26 +362,26 @@ function AdminOrderCard({
 
         {(item.estimatedDeliveryMin && item.estimatedDeliveryMax) ? (
           <View style={[styles.deliveryDateBox, { backgroundColor: colors.info + "12", borderColor: colors.info + "30" }]}>
-            <View style={[styles.deliveryDateRow, { flexDirection: "row", flexWrap: "nowrap" }]}>
+            <View style={[styles.deliveryDateRow, { flexDirection: "row-reverse", flexWrap: "nowrap" }]}>
               <Ionicons name="calendar-outline" size={16} color={colors.info} />
-              <Text style={{ color: colors.info, fontSize: 12, fontFamily: "Poppins_600SemiBold", flexShrink: 1 }} numberOfLines={1}>
+              <Text style={{ color: colors.info, fontSize: 12, fontFamily: "Poppins_600SemiBold", flexShrink: 1, textAlign: "right" }} numberOfLines={1}>
                 {t("estimatedDelivery", language)}
               </Text>
-              <Text style={{ color: colors.info, fontSize: 12, fontFamily: "Poppins_700Bold" }} numberOfLines={1}>
+              <Text style={{ color: colors.info, fontSize: 12, fontFamily: "Poppins_700Bold", textAlign: "right" }} numberOfLines={1}>
                 {isAr ? "من" : "from"} {item.estimatedDeliveryMin} {isAr ? "الى" : "to"} {item.estimatedDeliveryMax}
               </Text>
             </View>
-            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row" }]}>
+            <View style={[styles.autoNoteInline, { borderTopColor: colors.warning + "25", flexDirection: "row-reverse" }]}>
               <Ionicons name="information-circle-outline" size={15} color={colors.warning} />
-              <Text style={[styles.autoNoteInlineText, { color: colors.warning }]}>
+              <Text style={[styles.autoNoteInlineText, { color: colors.warning, textAlign: "right" }]}>
                 {t("autoNote", language)}
               </Text>
             </View>
           </View>
         ) : (
-          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30", flexDirection: "row" }]}>
+          <View style={[styles.autoNoteBox, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "30", flexDirection: "row-reverse" }]}>
             <Ionicons name="information-circle-outline" size={16} color={colors.warning} />
-            <Text style={[styles.autoNoteText, { color: colors.warning }]}>
+            <Text style={[styles.autoNoteText, { color: colors.warning, textAlign: "right" }]}>
               {t("autoNote", language)}
             </Text>
           </View>
@@ -475,9 +475,9 @@ function AdminOrderCard({
           </View>
         </View>
 
-        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row" }]}>
+        <View style={[styles.pinDateBox, { backgroundColor: colors.primaryLight + "10", borderColor: colors.border, flexDirection: "row-reverse" }]}>
           <Ionicons name="pin-outline" size={18} color={colors.primary} />
-          <Text style={[styles.pinDateLabel, { color: colors.textSecondary, fontSize: 16 }]}>{t("pinDate", language)}</Text>
+          <Text style={[styles.pinDateLabel, { color: colors.textSecondary, fontSize: 16, textAlign: "right" }]}>{t("pinDate", language)}</Text>
           <Text style={[styles.pinDateValue, { color: colors.primary }]}>{item.date}</Text>
         </View>
 
