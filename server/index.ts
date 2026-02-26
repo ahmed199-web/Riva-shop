@@ -198,6 +198,15 @@ function configureExpoAndLanding(app: express.Application) {
     next();
   });
 
+  app.get("/icon.png", (_req: Request, res: Response) => {
+    const iconPath = path.resolve(process.cwd(), "assets", "images", "icon.png");
+    if (fs.existsSync(iconPath)) {
+      res.sendFile(iconPath);
+    } else {
+      res.status(404).send("Not found");
+    }
+  });
+
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
   app.use(express.static(path.resolve(process.cwd(), "static-build")));
 
