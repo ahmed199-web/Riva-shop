@@ -72,3 +72,8 @@ task = "shell.exec"
 args = "npm run expo:dev"
 waitForPort = 8081
 ensurePreviewReachable = "/status"
+
+[userenv]
+
+[userenv.shared]
+EXPO_TOKEN = "JcMR6igXATeEG4mIV2gvvdpmeOwpZo6y7DMDc7Oj"

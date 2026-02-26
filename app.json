@@ -52,8 +52,12 @@
     },
     "extra": {
       "eas": {
-        "projectId": ""
+        "projectId": "3b8233c4-007c-458a-baa1-2708f0bad755"
+      },
+      "router": {
+        "origin": "https://replit.com/"
       }
-    }
+    },
+    "owner": "rivashop"
   }
 }
