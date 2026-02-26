@@ -3,7 +3,7 @@ modules = ["nodejs-22"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["jdk"]
+packages = ["jdk", "imagemagick"]
 
 [deployment]
 deploymentTarget = "cloudrun"
