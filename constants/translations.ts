@@ -207,6 +207,8 @@ const translations = {
   totalItemsInShipment: { ar: "عدد البضاعة", en: "Total Items" },
   noTrackingNumber: { ar: "بدون رقم شحنة", en: "No Tracking Number" },
   shipmentOrders: { ar: "طلبات الشحنة", en: "Shipment Orders" },
+  sizeGuide: { ar: "دليل المقاسات", en: "Size Guide" },
+  sizeGuideSubtitle: { ar: "اعرفي مقاسك الصحيح من شي ان", en: "Find your correct SHEIN size" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {

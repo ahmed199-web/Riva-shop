@@ -235,6 +235,13 @@ export default function HomeScreen() {
       bg: reservedBg,
     },
     {
+      icon: <MaterialCommunityIcons name="tape-measure" size={26} color="#D4A0E8" />,
+      label: t("sizeGuide", language),
+      subtitle: t("sizeGuideSubtitle", language),
+      route: "/size-guide" as const,
+      bg: menuBgDirect,
+    },
+    {
       icon: <Ionicons name="share-social-outline" size={26} color="#D4A0E8" />,
       label: t("contactUs", language),
       subtitle: t("contactSubtitle", language),
