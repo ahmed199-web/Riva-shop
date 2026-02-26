@@ -155,7 +155,6 @@ export default function DirectSalesScreen() {
     lines.push(isAr ? "منتج من Riva" : "Product from Riva");
     if (item.title) lines.push(`${isAr ? "الصنف" : "Category"}: ${item.title}`);
     if (item.size) lines.push(`${t("size", language)}: ${item.size}`);
-    if (item.price) lines.push(`${t("price", language)}: ${item.price}`);
     lines.push("");
     lines.push(isAr ? "للطلب تواصل معنا عبر واتساب" : "Contact us on WhatsApp to order");
     lines.push("https://wa.me/9647783371599");
@@ -176,7 +175,6 @@ export default function DirectSalesScreen() {
     lines.push(isAr ? "منتج حصري من Riva" : "Exclusive product from Riva");
     if (item.title) lines.push(`${isAr ? "الصنف" : "Category"}: ${item.title}`);
     if (item.size) lines.push(`${t("size", language)}: ${item.size}`);
-    if (item.price) lines.push(`${t("price", language)}: ${item.price}`);
     lines.push("");
     lines.push(isAr ? "للطلب تواصل معنا عبر واتساب" : "Contact us on WhatsApp to order");
     lines.push("https://wa.me/9647783371599");
@@ -203,12 +201,6 @@ export default function DirectSalesScreen() {
               <View style={galleryStyles.galleryInfoBadge}>
                 <MaterialCommunityIcons name="ruler" size={14} color="#FFF" />
                 <Text style={galleryStyles.galleryInfoBadgeText}>{item.size}</Text>
-              </View>
-            ) : null}
-            {item.price ? (
-              <View style={galleryStyles.galleryInfoBadge}>
-                <Ionicons name="pricetag" size={14} color="#FFF" />
-                <Text style={galleryStyles.galleryInfoBadgeText}>{item.price}</Text>
               </View>
             ) : null}
           </View>
@@ -522,11 +514,6 @@ export default function DirectSalesScreen() {
                       {storyCardItem.size ? (
                         <View style={galleryStyles.storyInfoPill}>
                           <Text style={galleryStyles.storyInfoPillText}>{t("size", language)}: {storyCardItem.size}</Text>
-                        </View>
-                      ) : null}
-                      {storyCardItem.price ? (
-                        <View style={[galleryStyles.storyInfoPill, { backgroundColor: "#F472B6" }]}>
-                          <Text style={galleryStyles.storyInfoPillText}>{storyCardItem.price}</Text>
                         </View>
                       ) : null}
                     </View>

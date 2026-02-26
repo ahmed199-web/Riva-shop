@@ -1380,47 +1380,53 @@ export default function LatestOrdersScreen() {
     await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(updated));
   };
 
+  const [saleImages, setSaleImages] = useState<string[]>([]);
+
   const pickSaleImage = async () => {
     haptic();
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [3, 4],
+      allowsMultipleSelection: true,
+      selectionLimit: 20,
       quality: 0.7,
     });
-    if (!result.canceled && result.assets[0]) {
+    if (!result.canceled && result.assets.length > 0) {
+      const uris = result.assets.map(a => a.uri);
+      setSaleImages(prev => [...prev, ...uris]);
       setSaleImageUri(result.assets[0].uri);
     }
   };
 
   const submitDirectSale = async () => {
     haptic();
-    if (!saleImageUri) {
+    const imagesToSave = saleImages.length > 0 ? saleImages : (saleImageUri ? [saleImageUri] : []);
+    if (imagesToSave.length === 0) {
       Alert.alert(t("fillRequired", language));
       return;
     }
-    const saleItem = {
-      id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-      imageUri: saleImageUri,
+    const newItems = imagesToSave.map(uri => ({
+      id: Date.now().toString() + Math.random().toString(36).substr(2, 9) + uri.slice(-6),
+      imageUri: uri,
       title: t(saleType as any, language),
       category: saleType,
       size: saleSize === "غير ذلك" ? saleCustomSize || saleSize : saleSize,
-      price: salePrice || "0",
-    };
+      price: "0",
+    }));
     try {
       const stored = await AsyncStorage.getItem("riva_direct_sales");
       const existing = stored ? JSON.parse(stored) : [];
-      const updated = [saleItem, ...existing];
+      const updated = [...newItems, ...existing];
       await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(updated));
     } catch {}
     setSaleModalVisible(false);
     setSaleImageUri("");
+    setSaleImages([]);
     setSaleType("clothes");
     setSaleSize("");
     setSaleCustomSize("");
     setSalePrice("");
     loadExistingSales();
-    Alert.alert(t("saleAdded", language));
+    Alert.alert(t("saleAdded", language) + (newItems.length > 1 ? ` (${newItems.length})` : ""));
   };
 
   const pickStoryImage = async () => {
@@ -3257,11 +3263,29 @@ export default function LatestOrdersScreen() {
               onPress={pickSaleImage}
               style={[styles.imagePickerButton, { borderColor: colors.primary, backgroundColor: colors.primaryLight + "15" }]}
             >
-              {saleImageUri ? (
-                <Image source={{ uri: saleImageUri }} style={styles.pickedImage} contentFit="cover" />
+              {saleImages.length > 0 ? (
+                <View style={{ width: "100%", height: 200 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 8 }}>
+                    {saleImages.map((uri, idx) => (
+                      <View key={idx} style={{ position: "relative" }}>
+                        <Image source={{ uri }} style={{ width: 140, height: 184, borderRadius: 12 }} contentFit="cover" />
+                        <Pressable
+                          onPress={() => { haptic(); setSaleImages(prev => prev.filter((_, i) => i !== idx)); }}
+                          style={{ position: "absolute", top: 4, right: 4, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 12, width: 24, height: 24, alignItems: "center", justifyContent: "center" }}
+                        >
+                          <Ionicons name="close" size={14} color="#FFF" />
+                        </Pressable>
+                      </View>
+                    ))}
+                    <Pressable onPress={pickSaleImage} style={{ width: 80, height: 184, borderRadius: 12, borderWidth: 1, borderColor: colors.primary, borderStyle: "dashed", alignItems: "center", justifyContent: "center", backgroundColor: colors.primaryLight + "10" }}>
+                      <Ionicons name="add" size={28} color={colors.primary} />
+                      <Text style={{ fontSize: 10, fontFamily: "Poppins_500Medium", color: colors.primary, marginTop: 4 }}>{saleImages.length}</Text>
+                    </Pressable>
+                  </ScrollView>
+                </View>
               ) : (
                 <View style={styles.imagePickerPlaceholder}>
-                  <Ionicons name="image-outline" size={40} color={colors.primary} />
+                  <Ionicons name="images-outline" size={40} color={colors.primary} />
                   <Text style={[styles.imagePickerText, { color: colors.primary }]}>
                     {t("addImage", language)}
                   </Text>
@@ -3352,17 +3376,6 @@ export default function LatestOrdersScreen() {
                 placeholderTextColor={colors.textSecondary}
               />
             )}
-
-            <Text style={[styles.formLabel, { color: colors.text, textAlign: isAr ? "right" : "left" }]}>
-              {t("salePrice", language)}
-            </Text>
-            <TextInput
-              style={[styles.formInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
-              value={salePrice}
-              onChangeText={setSalePrice}
-              placeholderTextColor={colors.textSecondary}
-              keyboardType="numeric"
-            />
 
             <Pressable
               onPress={submitDirectSale}
@@ -3980,6 +3993,15 @@ export default function LatestOrdersScreen() {
                               <Text style={styles.invoiceCaptureTotalLabel}>{t("deliveryFee", language)}</Text>
                               <Text style={styles.invoiceCaptureTotalValue}>{invoiceCaptureOrder.deliveryFee || 0} IQD</Text>
                             </View>
+                            {(invoiceCaptureOrder.discount && invoiceCaptureOrder.discount > 0) ? (
+                              <>
+                                <View style={[styles.invoiceCaptureDivider, { marginVertical: 8 }]} />
+                                <View style={styles.invoiceCaptureTotalRow}>
+                                  <Text style={[styles.invoiceCaptureTotalLabel, { color: "#EC4899" }]}>{t("discount", language)}</Text>
+                                  <Text style={[styles.invoiceCaptureTotalValue, { color: "#EC4899" }]}>-{invoiceCaptureOrder.discount} IQD</Text>
+                                </View>
+                              </>
+                            ) : null}
                             <View style={[styles.invoiceCaptureDivider, { marginVertical: 8 }]} />
                             <View style={styles.invoiceCaptureTotalRow}>
                               <Text style={[styles.invoiceCaptureTotalLabel, { fontFamily: "Poppins_700Bold", fontSize: 16, color: "#1E1B4B" }]}>{t("totalCost", language)}</Text>
@@ -4039,6 +4061,15 @@ export default function LatestOrdersScreen() {
                                   <Text style={styles.invoiceCaptureTotalLabel}>{t("deliveryFee", language)}</Text>
                                   <Text style={styles.invoiceCaptureTotalValue}>{invoiceCaptureOrder.deliveryFee || 0} IQD</Text>
                                 </View>
+                                {(invoiceCaptureOrder.discount && invoiceCaptureOrder.discount > 0) ? (
+                                  <>
+                                    <View style={[styles.invoiceCaptureDivider, { marginVertical: 8 }]} />
+                                    <View style={styles.invoiceCaptureTotalRow}>
+                                      <Text style={[styles.invoiceCaptureTotalLabel, { color: "#EC4899" }]}>{t("discount", language)}</Text>
+                                      <Text style={[styles.invoiceCaptureTotalValue, { color: "#EC4899" }]}>-{invoiceCaptureOrder.discount} IQD</Text>
+                                    </View>
+                                  </>
+                                ) : null}
                                 <View style={[styles.invoiceCaptureDivider, { marginVertical: 8 }]} />
                                 <View style={styles.invoiceCaptureTotalRow}>
                                   <Text style={[styles.invoiceCaptureTotalLabel, { fontFamily: "Poppins_700Bold", fontSize: 16, color: "#1E1B4B" }]}>{t("totalCost", language)}</Text>
