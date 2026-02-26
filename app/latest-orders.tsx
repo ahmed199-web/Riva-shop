@@ -30,6 +30,7 @@ import { Image } from "expo-image";
 import { useStories, StoryCategory } from "@/contexts/StoryContext";
 
 const headerLoginBg = require("@/assets/images/header-login.jpg");
+const headerStaffBg = require("@/assets/images/header-staff.jpg");
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import * as MediaLibrary from "expo-media-library";
@@ -1785,57 +1786,52 @@ export default function LatestOrdersScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient
-        colors={[colors.gradientStart, colors.gradientEnd]}
-        style={styles.header}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      >
-        <View
-          style={[
-            styles.headerRow,
-            {
-              paddingTop: topInset + 8,
-              flexDirection: isAr ? "row-reverse" : "row",
-            },
-          ]}
-        >
-          <View style={[styles.headerLeftGroup, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+      <View style={styles.staffImageWrapper}>
+        <Image source={headerStaffBg} style={styles.staffBgImage} contentFit="cover" />
+        <LinearGradient
+          colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)", isDark ? "#050E3C" : colors.background]}
+          style={styles.staffGradientOverlay}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+        />
+        <View style={[styles.staffOverlayContent, { paddingTop: topInset + 12 }]}>
+          <View style={styles.staffHeaderRow}>
             <Pressable
               onPress={() => {
                 haptic();
                 router.back();
               }}
-              style={styles.headerButton}
+              style={styles.staffHeaderBtn}
             >
               <Ionicons
-                name={isAr ? "arrow-forward" : "arrow-back"}
+                name={isAr ? "chevron-forward" : "chevron-back"}
                 size={24}
-                color={colors.textLight}
+                color="#FFF"
               />
             </Pressable>
-          </View>
-          <Text style={[styles.headerTitle, { color: colors.textLight }]}>
-            {t("latestOrders", language)}
-          </Text>
-          <View style={[styles.headerRightGroup, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-            {currentUser.isAdmin && (
-              <Pressable
-                onPress={() => {
-                  haptic();
-                  setStaffModalVisible(true);
-                }}
-                style={styles.headerButton}
-              >
-                <Ionicons name="settings-outline" size={22} color={colors.textLight} />
+            <View style={styles.staffHeaderCenter}>
+              <Text style={styles.staffHeaderTitle}>{t("latestOrders", language)}</Text>
+              <Text style={styles.staffHeaderSub}>RIVA</Text>
+            </View>
+            <View style={[styles.staffHeaderRight, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+              {currentUser.isAdmin && (
+                <Pressable
+                  onPress={() => {
+                    haptic();
+                    setStaffModalVisible(true);
+                  }}
+                  style={styles.staffHeaderBtn}
+                >
+                  <Ionicons name="settings-outline" size={22} color="#FFF" />
+                </Pressable>
+              )}
+              <Pressable onPress={handleLogout} style={styles.staffHeaderBtn}>
+                <Ionicons name="log-out-outline" size={22} color="#FFF" />
               </Pressable>
-            )}
-            <Pressable onPress={handleLogout} style={styles.headerButton}>
-              <Ionicons name="log-out-outline" size={22} color={colors.textLight} />
-            </Pressable>
+            </View>
           </View>
         </View>
-      </LinearGradient>
+      </View>
 
       <ScrollView
         contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset + 20 }]}
@@ -4314,28 +4310,62 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingBottom: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+  staffImageWrapper: {
+    width: "100%",
+    height: 200,
+    position: "relative",
   },
-  headerRow: {
+  staffBgImage: {
+    width: "100%",
+    height: "100%",
+  },
+  staffGradientOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "70%",
+  },
+  staffOverlayContent: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+  },
+  staffHeaderRow: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 12,
   },
-  headerButton: {
+  staffHeaderBtn: {
     width: 40,
     height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.35)",
     alignItems: "center",
     justifyContent: "center",
   },
-  headerTitle: {
-    fontSize: 18,
+  staffHeaderCenter: {
+    flex: 1,
+    alignItems: "center",
+  },
+  staffHeaderTitle: {
+    fontSize: 22,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFFFFF",
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  staffHeaderSub: {
+    fontSize: 13,
     fontFamily: "Poppins_600SemiBold",
+    color: "rgba(255,255,255,0.7)",
+    letterSpacing: 3,
+    marginTop: -2,
+  },
+  staffHeaderRight: {
+    gap: 6,
   },
   addOrderButton: {
     flexDirection: "row",
