@@ -39,6 +39,7 @@ const menuBgTrack = require("@/assets/images/menu-track.jpeg");
 const menuBgLatest = require("@/assets/images/menu-latest.jpg");
 const menuBgDirect = require("@/assets/images/menu-direct.jpg");
 const menuBgContact = require("@/assets/images/menu-contact.jpg");
+const menuBgSizeGuide = require("@/assets/images/menu-size-guide.jpg");
 const reservedBg = require("@/assets/images/reserved-bg.jpg");
 
 const { width } = Dimensions.get("window");
@@ -241,7 +242,7 @@ export default function HomeScreen() {
       label: t("sizeGuide", language),
       subtitle: t("sizeGuideSubtitle", language),
       route: "/size-guide" as const,
-      bg: menuBgDirect,
+      bg: menuBgSizeGuide,
     },
     {
       icon: <Ionicons name="share-social-outline" size={26} color="#D4A0E8" />,
