@@ -22,6 +22,8 @@ import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+const headerReservationsBg = require("@/assets/images/header-reservations.png");
+
 const { width } = Dimensions.get("window");
 const RESERVED_KEY = "riva_reserved_products";
 const NUM_COLUMNS = 2;
@@ -97,20 +99,27 @@ export default function ReservationsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient
-        colors={[colors.gradientStart, colors.gradientEnd]}
-        style={styles.header}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      >
-        <View style={[styles.headerRow, { paddingTop: topInset + 8, flexDirection: isAr ? "row-reverse" : "row" }]}>
-          <Pressable onPress={() => { haptic(); router.back(); }} style={styles.headerBtn}>
-            <Ionicons name={isAr ? "arrow-forward" : "arrow-back"} size={24} color="#FFF" />
-          </Pressable>
-          <Text style={styles.headerTitle}>{t("latestReservations", language)}</Text>
-          <View style={{ width: 40 }} />
+      <View style={styles.headerImageWrapper}>
+        <Image source={headerReservationsBg} style={styles.headerBgImage} contentFit="cover" />
+        <LinearGradient
+          colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)", isDark ? "#050E3C" : colors.background]}
+          style={styles.headerGradientOverlay}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+        />
+        <View style={[styles.headerOverlay, { paddingTop: topInset + 12 }]}>
+          <View style={styles.headerRowImg}>
+            <Pressable onPress={() => { haptic(); router.back(); }} style={styles.headerBtn}>
+              <Ionicons name={isAr ? "chevron-forward" : "chevron-back"} size={24} color="#FFF" />
+            </Pressable>
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitleImg}>{t("latestReservations", language)}</Text>
+              <Text style={styles.headerSubText}>RIVA</Text>
+            </View>
+            <View style={{ width: 40 }} />
+          </View>
         </View>
-      </LinearGradient>
+      </View>
 
       <Animated.View entering={FadeInDown.delay(80).springify()}>
         <Pressable
@@ -185,26 +194,59 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingBottom: 16,
-    paddingHorizontal: 16,
+  headerImageWrapper: {
+    width: "100%",
+    height: 200,
+    position: "relative",
   },
-  headerRow: {
+  headerBgImage: {
+    width: "100%",
+    height: "100%",
+  },
+  headerGradientOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "70%",
+  },
+  headerOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+  },
+  headerRowImg: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
   },
   headerBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: "rgba(0,0,0,0.35)",
     alignItems: "center",
     justifyContent: "center",
   },
-  headerTitle: {
-    fontSize: 18,
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
+  },
+  headerTitleImg: {
+    fontSize: 22,
     fontFamily: "Poppins_700Bold",
-    color: "#FFF",
+    color: "#FFFFFF",
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  headerSubText: {
+    fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
+    color: "rgba(255,255,255,0.7)",
+    letterSpacing: 3,
+    marginTop: -2,
   },
   whatsappBanner: {
     marginHorizontal: 16,

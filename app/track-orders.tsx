@@ -16,9 +16,12 @@ import { Ionicons, Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Image } from "expo-image";
 import { getColors } from "@/constants/colors";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t, Language } from "@/constants/translations";
+
+const headerTrackBg = require("@/assets/images/header-track.png");
 
 const STORAGE_KEY = "riva_tracked_orders";
 const TOTAL_STEPS = 10;
@@ -142,22 +145,29 @@ export default function TrackOrdersScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient
-        colors={[colors.gradientStart, colors.gradientEnd]}
-        style={styles.header}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      >
-        <View style={[styles.headerRow, { paddingTop: topInset + 8, flexDirection: isRTL ? "row-reverse" : "row" }]}>
-          <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name={isRTL ? "arrow-forward" : "arrow-back"} size={24} color={colors.textLight} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("trackOrders", language)}</Text>
-          <Pressable onPress={() => router.push("/manage-orders")} style={styles.manageButton}>
-            <Feather name="settings" size={20} color={colors.textLight} />
-          </Pressable>
+      <View style={styles.headerImageWrapper}>
+        <Image source={headerTrackBg} style={styles.headerBgImage} contentFit="cover" />
+        <LinearGradient
+          colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)", isDark ? "#050E3C" : colors.background]}
+          style={styles.headerGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+        />
+        <View style={[styles.headerOverlay, { paddingTop: topInset + 12 }]}>
+          <View style={styles.headerRow}>
+            <Pressable onPress={() => router.back()} style={styles.backButton}>
+              <Ionicons name={isRTL ? "chevron-forward" : "chevron-back"} size={24} color="#FFF" />
+            </Pressable>
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitleImg}>{t("trackOrders", language)}</Text>
+              <Text style={styles.headerSub}>RIVA</Text>
+            </View>
+            <Pressable onPress={() => router.push("/manage-orders")} style={styles.manageButton}>
+              <Feather name="settings" size={20} color="#FFF" />
+            </Pressable>
+          </View>
         </View>
-      </LinearGradient>
+      </View>
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -353,35 +363,65 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingBottom: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+  headerImageWrapper: {
+    width: "100%",
+    height: 200,
+    position: "relative",
+  },
+  headerBgImage: {
+    width: "100%",
+    height: "100%",
+  },
+  headerGradient: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "70%",
+  },
+  headerOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 12,
   },
   backButton: {
     width: 40,
     height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.35)",
     alignItems: "center",
     justifyContent: "center",
   },
-  headerTitle: {
-    fontSize: 18,
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
+  },
+  headerTitleImg: {
+    fontSize: 22,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFFFFF",
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  headerSub: {
+    fontSize: 13,
     fontFamily: "Poppins_600SemiBold",
+    color: "rgba(255,255,255,0.7)",
+    letterSpacing: 3,
+    marginTop: -2,
   },
   manageButton: {
     width: 40,
     height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.35)",
     alignItems: "center",
     justifyContent: "center",
   },

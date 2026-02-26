@@ -28,6 +28,8 @@ import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useStories, StoryCategory } from "@/contexts/StoryContext";
+
+const headerLoginBg = require("@/assets/images/header-login.jpg");
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import * as MediaLibrary from "expo-media-library";
@@ -1650,34 +1652,36 @@ export default function LatestOrdersScreen() {
   if (!currentUser) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <LinearGradient
-          colors={[colors.gradientStart, colors.gradientEnd]}
-          style={styles.loginHeader}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        >
-          <View style={[styles.loginHeaderInner, { paddingTop: topInset + 16 }]}>
+        <View style={styles.loginImageWrapper}>
+          <Image source={headerLoginBg} style={styles.loginBgImage} contentFit="cover" />
+          <LinearGradient
+            colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)", isDark ? "#050E3C" : colors.background]}
+            style={styles.loginGradientOverlay}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+          />
+          <View style={[styles.loginOverlayContent, { paddingTop: topInset + 12 }]}>
             <Pressable
               onPress={() => {
                 haptic();
                 router.back();
               }}
-              style={[styles.headerButton, { position: "absolute", left: 16, top: topInset + 16 }]}
+              style={[styles.loginBackBtn, { position: "absolute", left: 20, top: topInset + 12 }]}
             >
               <Ionicons
-                name={isAr ? "arrow-forward" : "arrow-back"}
+                name={isAr ? "chevron-forward" : "chevron-back"}
                 size={24}
-                color={colors.textLight}
+                color="#FFF"
               />
             </Pressable>
             <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.lockIconContainer}>
-              <View style={[styles.lockIconCircle, { backgroundColor: "rgba(255,255,255,0.15)" }]}>
-                <Ionicons name="lock-closed" size={36} color={colors.textLight} />
+              <View style={[styles.lockIconCircle, { backgroundColor: "rgba(0,0,0,0.35)" }]}>
+                <Ionicons name="lock-closed" size={36} color="#FFF" />
               </View>
             </Animated.View>
             <Animated.Text
               entering={FadeInDown.delay(200).springify()}
-              style={[styles.loginTitle, { color: colors.textLight }]}
+              style={[styles.loginTitle, { color: "#FFF" }]}
             >
               {isFirstTime ? t("firstTimeSetup", language) : t("staffLogin", language)}
             </Animated.Text>
@@ -1688,7 +1692,7 @@ export default function LatestOrdersScreen() {
               {t("restrictedMessage", language)}
             </Animated.Text>
           </View>
-        </LinearGradient>
+        </View>
 
         <ScrollView
           style={styles.loginFormScroll}
@@ -4709,15 +4713,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Poppins_700Bold",
   },
-  loginHeader: {
-    paddingBottom: 32,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+  loginImageWrapper: {
+    width: "100%",
+    height: 240,
+    position: "relative",
   },
-  loginHeaderInner: {
+  loginBgImage: {
+    width: "100%",
+    height: "100%",
+  },
+  loginGradientOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "70%",
+  },
+  loginOverlayContent: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
     alignItems: "center",
     paddingHorizontal: 24,
-    paddingBottom: 8,
+  },
+  loginBackBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   lockIconContainer: {
     marginBottom: 16,

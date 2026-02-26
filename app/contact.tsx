@@ -16,9 +16,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, FontAwesome, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
+import { Image } from "expo-image";
 import { getColors } from "@/constants/colors";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
+
+const headerContactBg = require("@/assets/images/header-contact.jpg");
 
 const { width } = Dimensions.get("window");
 
@@ -113,20 +116,27 @@ export default function ContactScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient
-        colors={[colors.gradientStart, colors.gradientEnd]}
-        style={styles.header}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      >
-        <View style={[styles.headerRow, { paddingTop: topInset + 8, flexDirection: isAr ? "row-reverse" : "row" }]}>
-          <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name={isAr ? "arrow-forward" : "arrow-back"} size={24} color={colors.textLight} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.textLight }]}>{t("contactUs", language)}</Text>
-          <View style={{ width: 40 }} />
+      <View style={styles.headerImageWrapper}>
+        <Image source={headerContactBg} style={styles.headerBgImage} contentFit="cover" />
+        <LinearGradient
+          colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)", isDark ? "#050E3C" : colors.background]}
+          style={styles.headerGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+        />
+        <View style={[styles.headerOverlay, { paddingTop: topInset + 12 }]}>
+          <View style={styles.headerRowImg}>
+            <Pressable onPress={() => router.back()} style={styles.backButton}>
+              <Ionicons name={isAr ? "chevron-forward" : "chevron-back"} size={24} color="#FFF" />
+            </Pressable>
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitleImg}>{t("contactUs", language)}</Text>
+              <Text style={styles.headerSubText}>RIVA</Text>
+            </View>
+            <View style={{ width: 40 }} />
+          </View>
         </View>
-      </LinearGradient>
+      </View>
 
       <ScrollView
         style={styles.content}
@@ -251,29 +261,59 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingBottom: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+  headerImageWrapper: {
+    width: "100%",
+    height: 200,
+    position: "relative",
   },
-  headerRow: {
+  headerBgImage: {
+    width: "100%",
+    height: "100%",
+  },
+  headerGradient: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "70%",
+  },
+  headerOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+  },
+  headerRowImg: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 12,
   },
   backButton: {
     width: 40,
     height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.35)",
     alignItems: "center",
     justifyContent: "center",
   },
-  headerTitle: {
-    fontSize: 18,
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
+  },
+  headerTitleImg: {
+    fontSize: 22,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFFFFF",
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  headerSubText: {
+    fontSize: 13,
     fontFamily: "Poppins_600SemiBold",
+    color: "rgba(255,255,255,0.7)",
+    letterSpacing: 3,
+    marginTop: -2,
   },
   content: {
     flex: 1,
