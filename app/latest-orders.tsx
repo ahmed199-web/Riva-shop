@@ -3680,6 +3680,20 @@ export default function LatestOrdersScreen() {
                             </Text>
                           </View>
 
+                          <View style={{ backgroundColor: "#F0F9FF", borderRadius: 14, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: "#BAE6FD" }}>
+                            <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                              <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: "#0EA5E9", alignItems: "center", justifyContent: "center" }}>
+                                <Ionicons name="time" size={14} color="#FFF" />
+                              </View>
+                              <Text style={{ fontSize: 13, fontFamily: "Poppins_700Bold", color: "#0C4A6E" }}>
+                                مدة التوصيل
+                              </Text>
+                            </View>
+                            <Text style={{ fontSize: 14, fontFamily: "Poppins_600SemiBold", color: "#0369A1", textAlign: "right", lineHeight: 22, paddingRight: 8 }}>
+                              من ١٠ أيام الى ١٥ يوم عمل
+                            </Text>
+                          </View>
+
                           <View style={{ backgroundColor: "#F8F7FF", borderRadius: 14, padding: 16 }}>
                             <View style={styles.invoiceCaptureTotalRow}>
                               <Text style={styles.invoiceCaptureTotalLabel}>{t("totalItems", language)}</Text>
