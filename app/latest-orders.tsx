@@ -1457,7 +1457,7 @@ export default function LatestOrdersScreen() {
 
   const handleCaptureInvoice = async (order: FullOrder) => {
     setActionsMenuVisible(false);
-    const productPages = Math.max(1, Math.ceil(order.products.length / 6));
+    const productPages = Math.max(1, Math.ceil(order.products.length / 12));
     const pageCount = 1 + productPages;
     setInvoicePageCount(pageCount);
     setInvoiceCaptureOrder(order);
@@ -3562,7 +3562,7 @@ export default function LatestOrdersScreen() {
       </Modal>
 
       {invoiceCaptureOrder && (() => {
-        const productPages = Math.max(1, Math.ceil(invoiceCaptureOrder.products.length / 6));
+        const productPages = Math.max(1, Math.ceil(invoiceCaptureOrder.products.length / 12));
         const totalPages = 1 + productPages;
         return (
         <Modal visible={true} transparent animationType="none" onRequestClose={() => setInvoiceCaptureOrder(null)}>
@@ -3571,7 +3571,7 @@ export default function LatestOrdersScreen() {
               {Array.from({ length: totalPages }).map((_, pageIdx) => {
                 const isInfoPage = pageIdx === 0;
                 const productPageIdx = pageIdx - 1;
-                const pageProducts = isInfoPage ? [] : invoiceCaptureOrder.products.slice(productPageIdx * 6, (productPageIdx + 1) * 6);
+                const pageProducts = isInfoPage ? [] : invoiceCaptureOrder.products.slice(productPageIdx * 12, (productPageIdx + 1) * 12);
                 const isLastPage = pageIdx === totalPages - 1;
 
                 return (
@@ -3715,7 +3715,7 @@ export default function LatestOrdersScreen() {
 
                           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                             {pageProducts.map((p, i) => {
-                              const globalIdx = productPageIdx * 6 + i;
+                              const globalIdx = productPageIdx * 12 + i;
                               const imgSize = (width - 80 - 16) / 3;
                               return (
                                 <View key={p.id} style={{ width: imgSize, marginBottom: 4 }}>
