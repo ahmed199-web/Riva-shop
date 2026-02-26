@@ -314,6 +314,40 @@ export default function DirectSalesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.headerImageWrapper}>
+        <Image source={headerDirectBg} style={styles.headerBgImage} contentFit="cover" />
+        <LinearGradient
+          colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)", isDark ? "#050E3C" : colors.background]}
+          style={styles.headerGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+        />
+        <View style={[styles.headerOverlay, { paddingTop: topInset + 12 }]}>
+          <View style={styles.headerRowImg}>
+            <Pressable onPress={() => router.back()} style={styles.backButton}>
+              <Ionicons name={isAr ? "chevron-forward" : "chevron-back"} size={24} color="#FFF" />
+            </Pressable>
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitleImg}>{t("directSales", language)}</Text>
+              <Text style={styles.headerSub}>RIVA</Text>
+            </View>
+            <View style={{ width: 40 }} />
+          </View>
+          <View style={styles.statsRow}>
+            <View style={[styles.statBadge, { backgroundColor: "rgba(0,0,0,0.35)" }]}>
+              <Text style={styles.statNumber}>{items.length}</Text>
+              <Text style={styles.statLabel}>{isAr ? "منتج" : "Items"}</Text>
+            </View>
+            <View style={[styles.statBadge, { backgroundColor: "rgba(0,0,0,0.35)" }]}>
+              <Text style={styles.statNumber}>
+                {Object.keys(categoryCounts).filter(k => k !== "all" && categoryCounts[k] > 0).length}
+              </Text>
+              <Text style={styles.statLabel}>{isAr ? "تصنيف" : "Categories"}</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
       <ScrollView
         contentContainerStyle={{ paddingBottom: bottomInset + 20 }}
         showsVerticalScrollIndicator={false}
@@ -321,40 +355,6 @@ export default function DirectSalesScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
-        <View style={styles.headerImageWrapper}>
-          <Image source={headerDirectBg} style={styles.headerBgImage} contentFit="cover" />
-          <LinearGradient
-            colors={["transparent", isDark ? "#050E3C" : "rgba(0,0,0,0.85)", isDark ? "#050E3C" : colors.background]}
-            style={styles.headerGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0, y: 1 }}
-          />
-          <View style={[styles.headerOverlay, { paddingTop: topInset + 12 }]}>
-            <View style={styles.headerRowImg}>
-              <Pressable onPress={() => router.back()} style={styles.backButton}>
-                <Ionicons name={isAr ? "chevron-forward" : "chevron-back"} size={24} color="#FFF" />
-              </Pressable>
-              <View style={styles.headerCenter}>
-                <Text style={styles.headerTitleImg}>{t("directSales", language)}</Text>
-                <Text style={styles.headerSub}>RIVA</Text>
-              </View>
-              <View style={{ width: 40 }} />
-            </View>
-            <View style={styles.statsRow}>
-              <View style={[styles.statBadge, { backgroundColor: "rgba(0,0,0,0.35)" }]}>
-                <Text style={styles.statNumber}>{items.length}</Text>
-                <Text style={styles.statLabel}>{isAr ? "منتج" : "Items"}</Text>
-              </View>
-              <View style={[styles.statBadge, { backgroundColor: "rgba(0,0,0,0.35)" }]}>
-                <Text style={styles.statNumber}>
-                  {Object.keys(categoryCounts).filter(k => k !== "all" && categoryCounts[k] > 0).length}
-                </Text>
-                <Text style={styles.statLabel}>{isAr ? "تصنيف" : "Categories"}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
         <Animated.View entering={FadeInDown.delay(80).springify()}>
           <Pressable
             onPress={() => { if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); Linking.openURL("https://wa.me/9647783371599"); }}
