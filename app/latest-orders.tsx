@@ -5347,6 +5347,7 @@ const styles = StyleSheet.create({
   },
   invoiceCaptureCard: {
     width: width - 48,
+    minHeight: Math.round((width - 48) * 16 / 9),
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     overflow: "hidden",
