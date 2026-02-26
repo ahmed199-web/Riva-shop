@@ -30,6 +30,8 @@ const headerDirectBg = require("@/assets/images/header-direct.jpg");
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
 const { width, height } = Dimensions.get("window");
 const CARD_WIDTH = (width - 52) / 2;
+const SLIDER_CARD_WIDTH = width - 64;
+const SLIDER_CARD_HEIGHT = SLIDER_CARD_WIDTH * (4 / 3);
 const STORY_WIDTH = width * 0.85;
 const STORY_HEIGHT = STORY_WIDTH * (16 / 9);
 
@@ -69,6 +71,96 @@ const haptic = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }
 };
+
+function CategoryCarousel({
+  items,
+  onPress,
+  onWhatsApp,
+  onStoryCard,
+  colors,
+  language,
+}: {
+  items: SaleItem[];
+  onPress: (item: SaleItem) => void;
+  onWhatsApp: (item: SaleItem) => void;
+  onStoryCard: (item: SaleItem) => void;
+  colors: any;
+  language: string;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const isAr = language === "ar";
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [items]);
+
+  const onScroll = useCallback((e: any) => {
+    const idx = Math.round(e.nativeEvent.contentOffset.x / (SLIDER_CARD_WIDTH + 12));
+    setActiveIndex(idx);
+  }, []);
+
+  const renderSliderItem = useCallback(({ item, index }: { item: SaleItem; index: number }) => (
+    <Animated.View entering={FadeInUp.delay(100 + index * 30).springify()} style={{ width: SLIDER_CARD_WIDTH, marginRight: 12 }}>
+      <View style={[sliderStyles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Pressable onPress={() => onPress(item)}>
+          <Image source={{ uri: item.imageUri }} style={sliderStyles.cardImage} contentFit="cover" />
+          <View style={styles.cardImageOverlay}>
+            <Ionicons name="expand-outline" size={16} color="#FFF" />
+          </View>
+        </Pressable>
+        <View style={styles.cardInfo}>
+          {item.size ? (
+            <Text style={[styles.cardSize, { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
+              {t("size", language)}: {item.size}
+            </Text>
+          ) : <View style={{ flex: 1 }} />}
+          <Pressable onPress={() => onStoryCard(item)} style={styles.storyCardBtn}>
+            <MaterialCommunityIcons name="card-text-outline" size={16} color={colors.primary} />
+          </Pressable>
+          <Pressable onPress={() => onWhatsApp(item)} style={styles.shareBtn}>
+            <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
+          </Pressable>
+        </View>
+      </View>
+    </Animated.View>
+  ), [colors, language, onPress, onWhatsApp, onStoryCard]);
+
+  return (
+    <View>
+      <FlatList
+        data={items}
+        renderItem={renderSliderItem}
+        keyExtractor={item => item.id}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={SLIDER_CARD_WIDTH + 12}
+        decelerationRate="fast"
+        contentContainerStyle={{ paddingHorizontal: 16 }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      />
+      {items.length > 1 && (
+        <View style={sliderStyles.paginationRow}>
+          {items.map((_, i) => (
+            <Text
+              key={i}
+              style={[
+                sliderStyles.paginationNum,
+                {
+                  color: i === activeIndex ? colors.primary : colors.textSecondary,
+                  fontFamily: i === activeIndex ? "Poppins_700Bold" : "Poppins_400Regular",
+                  opacity: i === activeIndex ? 1 : 0.5,
+                },
+              ]}
+            >
+              {i + 1}
+            </Text>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
 
 export default function DirectSalesScreen() {
   const insets = useSafeAreaInsets();
@@ -387,66 +479,26 @@ export default function DirectSalesScreen() {
                     <Text style={[styles.sectionCountText, { color: colors.primary }]}>{catItems.length}</Text>
                   </View>
                 </View>
-                <View style={styles.gridContainer}>
-                  {catItems.map((item, index) => (
-                    <Animated.View key={item.id} entering={FadeInUp.delay(200 + index * 40).springify()} style={{ width: CARD_WIDTH }}>
-                      <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
-                        <Pressable onPress={() => openGallery(item)}>
-                          <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
-                          <View style={styles.cardImageOverlay}>
-                            <Ionicons name="expand-outline" size={16} color="#FFF" />
-                          </View>
-                        </Pressable>
-                        <View style={styles.cardInfo}>
-                          {item.size ? (
-                            <Text style={[styles.cardSize, { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
-                              {t("size", language)}: {item.size}
-                            </Text>
-                          ) : <View style={{ flex: 1 }} />}
-                          <Pressable onPress={() => { setStoryCardItem(item); }} style={styles.storyCardBtn}>
-                            <MaterialCommunityIcons name="card-text-outline" size={16} color={colors.primary} />
-                          </Pressable>
-                          <Pressable onPress={() => shareViaWhatsApp(item)} style={styles.shareBtn}>
-                            <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
-                          </Pressable>
-                        </View>
-                      </View>
-                    </Animated.View>
-                  ))}
-                  {catItems.length % 2 !== 0 && <View style={{ width: CARD_WIDTH }} />}
-                </View>
+                <CategoryCarousel
+                  items={catItems}
+                  onPress={openGallery}
+                  onWhatsApp={shareViaWhatsApp}
+                  onStoryCard={(item) => setStoryCardItem(item)}
+                  colors={colors}
+                  language={language}
+                />
               </Animated.View>
             );
           })
         ) : (
-          <View style={styles.gridContainer}>
-            {filteredItems.map((item, index) => (
-              <Animated.View key={item.id} entering={FadeInUp.delay(100 + index * 40).springify()} style={{ width: CARD_WIDTH }}>
-                <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.primary, borderColor: colors.border }]}>
-                  <Pressable onPress={() => openGallery(item)}>
-                    <Image source={{ uri: item.imageUri }} style={[styles.cardImage, { backgroundColor: colors.accent }]} contentFit="cover" />
-                    <View style={styles.cardImageOverlay}>
-                      <Ionicons name="expand-outline" size={16} color="#FFF" />
-                    </View>
-                  </Pressable>
-                  <View style={styles.cardInfo}>
-                    {item.size ? (
-                      <Text style={[styles.cardSize, { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
-                        {t("size", language)}: {item.size}
-                      </Text>
-                    ) : <View style={{ flex: 1 }} />}
-                    <Pressable onPress={() => { setStoryCardItem(item); }} style={styles.storyCardBtn}>
-                      <MaterialCommunityIcons name="card-text-outline" size={16} color={colors.primary} />
-                    </Pressable>
-                    <Pressable onPress={() => shareViaWhatsApp(item)} style={styles.shareBtn}>
-                      <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
-                    </Pressable>
-                  </View>
-                </View>
-              </Animated.View>
-            ))}
-            {filteredItems.length % 2 !== 0 && <View style={{ width: CARD_WIDTH }} />}
-          </View>
+          <CategoryCarousel
+            items={filteredItems}
+            onPress={openGallery}
+            onWhatsApp={shareViaWhatsApp}
+            onStoryCard={(item) => setStoryCardItem(item)}
+            colors={colors}
+            language={language}
+          />
         )}
       </ScrollView>
 
@@ -1070,5 +1122,37 @@ const galleryStyles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "Poppins_600SemiBold",
     color: "#FFF",
+  },
+});
+
+const sliderStyles = StyleSheet.create({
+  card: {
+    borderRadius: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  cardImage: {
+    width: "100%",
+    height: SLIDER_CARD_HEIGHT,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+  },
+  paginationRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  paginationNum: {
+    fontSize: 12,
+    minWidth: 18,
+    textAlign: "center",
   },
 });
