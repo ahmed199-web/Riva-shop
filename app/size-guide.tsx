@@ -54,7 +54,7 @@ const WEIGHT_SIZES = [
   { min: 125, max: 999, size: "5XL+", sizeAr: "5XL أو أكثر حسب الحاجة" },
 ];
 
-const BOUNDARY_WEIGHTS = [45, 55, 65, 75, 85, 95, 105, 115, 125];
+const BOUNDARY_WEIGHTS = [54, 64, 74, 84, 94, 104, 114, 124];
 
 type NonClothesKey = Exclude<CategoryKey, "clothes">;
 
@@ -192,6 +192,7 @@ export default function SizeGuideScreen() {
   const isAr = language === "ar";
   const [activeCategory, setActiveCategory] = useState<CategoryKey>("clothes");
   const [weightInput, setWeightInput] = useState("");
+  const [showResult, setShowResult] = useState(false);
 
   const haptic = () => {
     if (Platform.OS !== "web") {
@@ -202,7 +203,7 @@ export default function SizeGuideScreen() {
   const tips = TIPS[activeCategory];
   const activeCat = CATEGORIES.find(c => c.key === activeCategory)!;
   const weightNum = parseInt(weightInput) || 0;
-  const sizeResult = getSizeFromWeight(weightNum);
+  const sizeResult = showResult ? getSizeFromWeight(weightNum) : null;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -279,11 +280,21 @@ export default function SizeGuideScreen() {
                   placeholderTextColor="#9CA3AF"
                   keyboardType="numeric"
                   value={weightInput}
-                  onChangeText={setWeightInput}
+                  onChangeText={(t) => { setWeightInput(t); setShowResult(false); }}
                   textAlign="center"
                 />
                 <Text style={[styles.kgLabel, { color: isDark ? "#9CA3AF" : "#6B7280" }]}>kg</Text>
               </View>
+
+              <Pressable
+                onPress={() => { haptic(); setShowResult(true); }}
+                style={[styles.findSizeBtn, { backgroundColor: activeCat.color }]}
+              >
+                <Ionicons name="search" size={18} color="#FFF" />
+                <Text style={styles.findSizeBtnText}>
+                  {isAr ? "اعرفي مقاسك" : "Find My Size"}
+                </Text>
+              </Pressable>
 
               {sizeResult && (
                 <Animated.View entering={FadeInDown.duration(400)} style={[styles.sizeResultBox, { backgroundColor: activeCat.color + "12", borderColor: activeCat.color + "30" }]}>
@@ -303,35 +314,6 @@ export default function SizeGuideScreen() {
                   )}
                 </Animated.View>
               )}
-            </View>
-
-            <View style={[styles.weightTableContainer, { borderColor: activeCat.color + "20" }]}>
-              <View style={[styles.tableHeader, { backgroundColor: activeCat.color }]}>
-                <View style={[styles.tableHeaderCell, { flex: 1.2 }]}>
-                  <Text style={styles.tableHeaderText}>{isAr ? "الوزن (كغ)" : "Weight (kg)"}</Text>
-                </View>
-                <View style={styles.tableHeaderCell}>
-                  <Text style={styles.tableHeaderText}>{isAr ? "المقاس" : "Size"}</Text>
-                </View>
-              </View>
-              {WEIGHT_SIZES.map((item, idx) => (
-                <View key={idx} style={[
-                  styles.tableRow,
-                  idx % 2 === 0 && { backgroundColor: isDark ? "rgba(255,255,255,0.03)" : "#F9FAFB" },
-                  weightNum >= item.min && weightNum <= item.max && { backgroundColor: activeCat.color + "15" },
-                ]}>
-                  <View style={[styles.tableCell, { flex: 1.2 }]}>
-                    <Text style={[styles.tableCellText, { color: isDark ? "#E5E7EB" : "#374151" }]}>
-                      {item.max === 999 ? (isAr ? `${item.min} فأكثر` : `${item.min}+`) : (item.min === 0 ? (isAr ? `أقل من ${item.max + 1}` : `< ${item.max + 1}`) : `${item.min} – ${item.max}`)}
-                    </Text>
-                  </View>
-                  <View style={styles.tableCell}>
-                    <Text style={[styles.tableCellText, { fontFamily: "Poppins_700Bold", color: activeCat.color }]}>
-                      {item.sizeAr}
-                    </Text>
-                  </View>
-                </View>
-              ))}
             </View>
           </Animated.View>
         ) : (
@@ -526,6 +508,20 @@ const styles = StyleSheet.create({
   kgLabel: {
     fontSize: 16,
     fontFamily: "Poppins_600SemiBold",
+  },
+  findSizeBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 14,
+    paddingVertical: 14,
+    borderRadius: 14,
+  },
+  findSizeBtnText: {
+    fontSize: 16,
+    fontFamily: "Poppins_700Bold",
+    color: "#FFFFFF",
   },
   sizeResultBox: {
     marginTop: 16,

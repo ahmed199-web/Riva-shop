@@ -195,7 +195,7 @@ const translations = {
   resetAccounting: { ar: "إعادة تعيين التحاسب", en: "Reset Accounting" },
   resetAccountingConfirm: { ar: "هل أنت متأكد من إعادة تعيين جميع التحاسبات الى الصفر؟", en: "Are you sure you want to reset all accounting to zero?" },
   accountingReset: { ar: "تم إعادة تعيين التحاسب", en: "Accounting has been reset" },
-  latestReservations: { ar: "احدث طلبات الزبائن", en: "Latest Customer Orders" },
+  latestReservations: { ar: "آخر الحجوزات", en: "Latest Reservations" },
   captureInvoice: { ar: "حفظ صورة الفاتورة", en: "Save Invoice Image" },
   invoiceSaved: { ar: "تم حفظ الفاتورة بنجاح", en: "Invoice saved successfully" },
   sendNotification: { ar: "إرسال إشعار للزبون", en: "Send Notification to Customer" },

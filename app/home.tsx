@@ -55,9 +55,10 @@ interface MenuButtonProps {
   index: number;
   bgImage: ImageSourcePropType;
   isRTL: boolean;
+  overlayDarker?: boolean;
 }
 
-function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: MenuButtonProps) {
+function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL, overlayDarker }: MenuButtonProps) {
   const darkOverlay = useSharedValue(0);
   const navTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -92,7 +93,7 @@ function MenuButton({ icon, label, subtitle, onPress, index, bgImage, isRTL }: M
         ]}
       >
         <Image source={bgImage} style={styles.menuBgImage} contentFit="cover" />
-        <View style={styles.menuOverlay} />
+        <View style={[styles.menuOverlay, overlayDarker && { backgroundColor: "rgba(0,0,0,0.78)" }]} />
         <Animated.View style={[styles.menuDarkOverlay, overlayStyle]} pointerEvents="none" />
         <View style={[styles.menuContent, isRTL && styles.menuContentRTL]}>
           <View style={[styles.menuIconContainer, isRTL ? { marginLeft: 16, marginRight: 0 } : {}]}>{icon}</View>
@@ -233,6 +234,7 @@ export default function HomeScreen() {
       subtitle: reservedProducts.length > 0 ? `${reservedProducts.length} ${isRTL ? "منتج محجوز" : "reserved items"}` : (isRTL ? "لا توجد حجوزات" : "No reservations"),
       route: "/reservations" as const,
       bg: reservedBg,
+      overlayDarker: true,
     },
     {
       icon: <MaterialCommunityIcons name="tape-measure" size={26} color="#D4A0E8" />,
@@ -308,6 +310,7 @@ export default function HomeScreen() {
               index={index}
               bgImage={item.bg}
               isRTL={isRTL}
+              overlayDarker={(item as any).overlayDarker}
             />
           ))}
         </View>
