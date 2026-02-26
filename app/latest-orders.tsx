@@ -3587,7 +3587,7 @@ export default function LatestOrdersScreen() {
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
                     >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 4 }}>
+                      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10, marginBottom: 4 }}>
                         <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center" }}>
                           <Ionicons name="bag-handle" size={18} color="#FDE68A" />
                         </View>
@@ -3597,7 +3597,7 @@ export default function LatestOrdersScreen() {
                         </View>
                         <View style={{ width: 36 }} />
                       </View>
-                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                      <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8 }}>
                         <View style={styles.invoiceCaptureOrderBadge}>
                           <Text style={styles.invoiceCaptureOrderNum}>#{String(invoiceCaptureOrder.orderNumber || 0).padStart(3, "0")}</Text>
                         </View>
@@ -3613,63 +3613,63 @@ export default function LatestOrdersScreen() {
                       {isInfoPage ? (
                         <>
                           <View style={{ backgroundColor: "#F8F7FF", borderRadius: 14, padding: 16, marginBottom: 16 }}>
-                            <Text style={{ fontSize: 13, fontFamily: "Poppins_700Bold", color: "#1E1B4B", textAlign: "left", marginBottom: 12 }}>
-                              Customer Information
+                            <Text style={{ fontSize: 13, fontFamily: "Poppins_700Bold", color: "#1E1B4B", textAlign: "right", marginBottom: 12 }}>
+                              معلومات الزبون
                             </Text>
-                            <View style={[styles.invoiceCaptureRow, { flexDirection: "row" }]}>
+                            <View style={styles.invoiceCaptureRow}>
                               <Ionicons name="person" size={16} color="#7C3AED" />
-                              <Text style={[styles.invoiceCaptureLabel, { textAlign: "left" }]}>{invoiceCaptureOrder.customerName}</Text>
+                              <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.customerName}</Text>
                             </View>
-                            <View style={[styles.invoiceCaptureRow, { flexDirection: "row" }]}>
+                            <View style={styles.invoiceCaptureRow}>
                               <Ionicons name="location" size={16} color="#7C3AED" />
-                              <Text style={[styles.invoiceCaptureLabel, { textAlign: "left" }]}>{invoiceCaptureOrder.customerProvince} - {invoiceCaptureOrder.customerArea}</Text>
+                              <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.customerProvince} - {invoiceCaptureOrder.customerArea}</Text>
                             </View>
                             {invoiceCaptureOrder.nearestPoint ? (
-                              <View style={[styles.invoiceCaptureRow, { flexDirection: "row" }]}>
+                              <View style={styles.invoiceCaptureRow}>
                                 <Ionicons name="navigate" size={16} color="#7C3AED" />
-                                <Text style={[styles.invoiceCaptureLabel, { textAlign: "left" }]}>{invoiceCaptureOrder.nearestPoint}</Text>
+                                <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.nearestPoint}</Text>
                               </View>
                             ) : null}
-                            <View style={[styles.invoiceCaptureRow, { flexDirection: "row", marginBottom: 0 }]}>
+                            <View style={[styles.invoiceCaptureRow, { marginBottom: 0 }]}>
                               <Ionicons name="call" size={16} color="#7C3AED" />
-                              <Text style={[styles.invoiceCaptureLabel, { textAlign: "left" }]}>{invoiceCaptureOrder.customerPhone1}</Text>
+                              <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.customerPhone1}</Text>
                             </View>
                             {invoiceCaptureOrder.customerPhone2 ? (
-                              <View style={[styles.invoiceCaptureRow, { flexDirection: "row", marginTop: 8, marginBottom: 0 }]}>
+                              <View style={[styles.invoiceCaptureRow, { marginTop: 8, marginBottom: 0 }]}>
                                 <Ionicons name="call" size={16} color="#7C3AED" />
-                                <Text style={[styles.invoiceCaptureLabel, { textAlign: "left" }]}>{invoiceCaptureOrder.customerPhone2}</Text>
+                                <Text style={styles.invoiceCaptureLabel}>{invoiceCaptureOrder.customerPhone2}</Text>
                               </View>
                             ) : null}
                           </View>
 
                           <View style={{ backgroundColor: "#F0FDF4", borderRadius: 14, padding: 16, marginBottom: 16 }}>
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                            <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8, marginBottom: 8 }}>
                               <Ionicons name="pin" size={16} color="#16A34A" />
                               <Text style={{ fontSize: 13, fontFamily: "Poppins_700Bold", color: "#166534" }}>
                                 تاريخ تثبيت الطلب
                               </Text>
                             </View>
-                            <Text style={{ fontSize: 15, fontFamily: "Poppins_600SemiBold", color: "#16A34A", textAlign: "left", paddingLeft: 24 }}>
+                            <Text style={{ fontSize: 15, fontFamily: "Poppins_600SemiBold", color: "#16A34A", textAlign: "right", paddingRight: 24 }}>
                               {invoiceCaptureOrder.date}
                             </Text>
                           </View>
 
                           {invoiceCaptureOrder.estimatedDeliveryMin && invoiceCaptureOrder.estimatedDeliveryMax ? (
                             <View style={{ backgroundColor: "#EFF6FF", borderRadius: 14, padding: 16, marginBottom: 16 }}>
-                              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                              <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8, marginBottom: 8 }}>
                                 <Ionicons name="calendar" size={16} color="#2563EB" />
                                 <Text style={{ fontSize: 13, fontFamily: "Poppins_700Bold", color: "#1E40AF" }}>
                                   موعد التسليم المحدد
                                 </Text>
                               </View>
-                              <Text style={{ fontSize: 15, fontFamily: "Poppins_600SemiBold", color: "#2563EB", textAlign: "left", paddingLeft: 24 }}>
+                              <Text style={{ fontSize: 15, fontFamily: "Poppins_600SemiBold", color: "#2563EB", textAlign: "right", paddingRight: 24 }}>
                                 من {invoiceCaptureOrder.estimatedDeliveryMin} الى {invoiceCaptureOrder.estimatedDeliveryMax}
                               </Text>
                             </View>
                           ) : null}
 
                           <View style={{ backgroundColor: "#FEF3C7", borderRadius: 14, padding: 16, marginBottom: 16 }}>
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                            <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8, marginBottom: 8 }}>
                               <Ionicons name="alert-circle" size={16} color="#D97706" />
                               <Text style={{ fontSize: 13, fontFamily: "Poppins_700Bold", color: "#92400E" }}>
                                 ملاحظة
@@ -3681,26 +3681,26 @@ export default function LatestOrdersScreen() {
                           </View>
 
                           <View style={{ backgroundColor: "#F8F7FF", borderRadius: 14, padding: 16 }}>
-                            <View style={[styles.invoiceCaptureTotalRow, { flexDirection: "row" }]}>
+                            <View style={styles.invoiceCaptureTotalRow}>
                               <Text style={styles.invoiceCaptureTotalLabel}>{t("totalItems", language)}</Text>
                               <Text style={styles.invoiceCaptureTotalValue}>{invoiceCaptureOrder.totalItems}</Text>
                             </View>
                             <View style={[styles.invoiceCaptureDivider, { marginVertical: 8 }]} />
-                            <View style={[styles.invoiceCaptureTotalRow, { flexDirection: "row" }]}>
+                            <View style={styles.invoiceCaptureTotalRow}>
                               <Text style={styles.invoiceCaptureTotalLabel}>{t("deliveryFee", language)}</Text>
                               <Text style={styles.invoiceCaptureTotalValue}>{invoiceCaptureOrder.deliveryFee || 0} IQD</Text>
                             </View>
                             <View style={[styles.invoiceCaptureDivider, { marginVertical: 8 }]} />
-                            <View style={[styles.invoiceCaptureTotalRow, { flexDirection: "row" }]}>
+                            <View style={styles.invoiceCaptureTotalRow}>
                               <Text style={[styles.invoiceCaptureTotalLabel, { fontFamily: "Poppins_700Bold", fontSize: 16, color: "#1E1B4B" }]}>{t("totalCost", language)}</Text>
                               <Text style={[styles.invoiceCaptureTotalValue, { fontFamily: "Poppins_700Bold", fontSize: 16, color: "#7C3AED" }]}>{invoiceCaptureOrder.totalCost} IQD</Text>
                             </View>
                           </View>
 
                           {invoiceCaptureOrder.isReplacement ? (
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12, backgroundColor: "#FFF7ED", padding: 12, borderRadius: 12 }}>
+                            <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6, marginTop: 12, backgroundColor: "#FFF7ED", padding: 12, borderRadius: 12 }}>
                               <Ionicons name="swap-horizontal" size={14} color="#EA580C" />
-                              <Text style={{ fontSize: 12, fontFamily: "Poppins_600SemiBold", color: "#EA580C", textAlign: "left" }}>
+                              <Text style={{ fontSize: 12, fontFamily: "Poppins_600SemiBold", color: "#EA580C", textAlign: "right" }}>
                                 طلب استبدال ({invoiceCaptureOrder.replacedItemCount || 0} قطع)
                               </Text>
                             </View>
@@ -3708,12 +3708,12 @@ export default function LatestOrdersScreen() {
                         </>
                       ) : (
                         <>
-                          <Text style={{ fontSize: 14, fontFamily: "Poppins_700Bold", color: "#1E1B4B", textAlign: "left", marginBottom: 10 }}>
+                          <Text style={{ fontSize: 14, fontFamily: "Poppins_700Bold", color: "#1E1B4B", textAlign: "right", marginBottom: 10 }}>
                             {t("productImages", language)} ({invoiceCaptureOrder.products.length})
                             {productPages > 1 ? ` - ${isAr ? "صفحة" : "page"} ${productPageIdx + 1}` : ""}
                           </Text>
 
-                          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
+                          <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", justifyContent: "space-between" }}>
                             {pageProducts.map((p, i) => {
                               const globalIdx = productPageIdx * 12 + i;
                               const colGap = 6;
@@ -3745,12 +3745,12 @@ export default function LatestOrdersScreen() {
                             <>
                               <View style={[styles.invoiceCaptureDivider, { marginTop: 12 }]} />
                               <View style={{ backgroundColor: "#F8F7FF", borderRadius: 14, padding: 14 }}>
-                                <View style={[styles.invoiceCaptureTotalRow, { flexDirection: "row" }]}>
+                                <View style={styles.invoiceCaptureTotalRow}>
                                   <Text style={styles.invoiceCaptureTotalLabel}>{t("deliveryFee", language)}</Text>
                                   <Text style={styles.invoiceCaptureTotalValue}>{invoiceCaptureOrder.deliveryFee || 0} IQD</Text>
                                 </View>
                                 <View style={[styles.invoiceCaptureDivider, { marginVertical: 8 }]} />
-                                <View style={[styles.invoiceCaptureTotalRow, { flexDirection: "row" }]}>
+                                <View style={styles.invoiceCaptureTotalRow}>
                                   <Text style={[styles.invoiceCaptureTotalLabel, { fontFamily: "Poppins_700Bold", fontSize: 16, color: "#1E1B4B" }]}>{t("totalCost", language)}</Text>
                                   <Text style={[styles.invoiceCaptureTotalValue, { fontFamily: "Poppins_700Bold", fontSize: 16, color: "#7C3AED" }]}>{invoiceCaptureOrder.totalCost} IQD</Text>
                                 </View>
