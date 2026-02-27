@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import { createHash } from "crypto";
 import { db } from "./db";
-import { dataBackups } from "@shared/schema";
+import { dataBackups, sharedData } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 
 function generateDeviceToken(deviceId: string): string {
@@ -91,6 +91,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Restore error:", error);
       res.status(500).json({ error: "Restore failed" });
+    }
+  });
+
+  // === SHARED SYNC ENDPOINTS ===
+
+  app.get("/api/sync/version", async (_req, res) => {
+    try {
+      const rows = await db.select({
+        dataType: sharedData.dataType,
+        version: sharedData.version,
+        updatedAt: sharedData.updatedAt,
+      }).from(sharedData);
+
+      const versions: Record<string, { version: number; updatedAt: string }> = {};
+      for (const row of rows) {
+        versions[row.dataType] = {
+          version: row.version,
+          updatedAt: row.updatedAt?.toISOString() || "",
+        };
+      }
+      res.json({ success: true, versions });
+    } catch (error) {
+      console.error("Sync version error:", error);
+      res.status(500).json({ error: "Failed to get versions" });
+    }
+  });
+
+  app.get("/api/sync/:dataType", async (req, res) => {
+    try {
+      const { dataType } = req.params;
+      const validTypes = ["orders", "directSales", "reservedProducts", "staffMembers", "trackedOrders"];
+      if (!validTypes.includes(dataType)) {
+        return res.status(400).json({ error: "Invalid data type" });
+      }
+
+      const result = await db.select().from(sharedData)
+        .where(eq(sharedData.dataType, dataType))
+        .limit(1);
+
+      if (result.length === 0) {
+        return res.json({ success: true, data: [], version: 0 });
+      }
+
+      const data = JSON.parse(result[0].data);
+      res.json({
+        success: true,
+        data,
+        version: result[0].version,
+        updatedAt: result[0].updatedAt?.toISOString(),
+      });
+    } catch (error) {
+      console.error("Sync fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch data" });
+    }
+  });
+
+  app.post("/api/sync/:dataType", async (req, res) => {
+    try {
+      const { dataType } = req.params;
+      const validTypes = ["orders", "directSales", "reservedProducts", "staffMembers", "trackedOrders"];
+      if (!validTypes.includes(dataType)) {
+        return res.status(400).json({ error: "Invalid data type" });
+      }
+
+      const { data, deviceId } = req.body;
+      if (!data) {
+        return res.status(400).json({ error: "Data is required" });
+      }
+
+      const jsonData = JSON.stringify(Array.isArray(data) ? data : []);
+
+      if (jsonData.length > 10 * 1024 * 1024) {
+        return res.status(413).json({ error: "Data too large" });
+      }
+
+      const existing = await db.select().from(sharedData)
+        .where(eq(sharedData.dataType, dataType))
+        .limit(1);
+
+      let newVersion = 1;
+
+      if (existing.length > 0) {
+        newVersion = existing[0].version + 1;
+        await db.update(sharedData)
+          .set({
+            data: jsonData,
+            version: newVersion,
+            updatedAt: new Date(),
+            updatedBy: deviceId || "unknown",
+          })
+          .where(eq(sharedData.dataType, dataType));
+      } else {
+        await db.insert(sharedData).values({
+          dataType,
+          data: jsonData,
+          version: 1,
+          updatedBy: deviceId || "unknown",
+        });
+      }
+
+      res.json({ success: true, version: newVersion, timestamp: new Date().toISOString() });
+    } catch (error) {
+      console.error("Sync push error:", error);
+      res.status(500).json({ error: "Failed to sync data" });
     }
   });
 

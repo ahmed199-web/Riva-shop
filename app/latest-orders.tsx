@@ -908,8 +908,7 @@ export default function LatestOrdersScreen() {
   };
 
   const saveTrackedOrders = async (updated: TrackedOrder[]) => {
-    setShipmentTrackingList(updated);
-    await AsyncStorage.setItem(TRACKED_ORDERS_KEY, JSON.stringify(updated));
+    await saveTrackedAndSync(updated);
   };
 
   const handleShipmentTrackingSave = async () => {
@@ -1115,12 +1114,113 @@ export default function LatestOrdersScreen() {
     }
   };
 
+  const syncVersionsRef = useRef<Record<string, number>>({});
+
+  const pushToServer = async (dataType: string, data: any[]) => {
+    try {
+      const deviceId = await getDeviceId();
+      const response = await fetch(`${getApiBase()}/api/sync/${dataType}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data, deviceId }),
+      });
+      const result = await response.json();
+      if (result.success) {
+        syncVersionsRef.current[dataType] = result.version;
+      }
+    } catch (e) {
+      console.log("Push sync error:", e);
+    }
+  };
+
+  const pullFromServer = async (dataType: string): Promise<{ data: any[]; version: number } | null> => {
+    try {
+      const response = await fetch(`${getApiBase()}/api/sync/${dataType}`);
+      const result = await response.json();
+      if (result.success) {
+        return { data: result.data, version: result.version };
+      }
+    } catch (e) {
+      console.log("Pull sync error:", e);
+    }
+    return null;
+  };
+
+  const checkAndPullUpdates = useCallback(async () => {
+    if (!isOnline) return;
+    try {
+      const response = await fetch(`${getApiBase()}/api/sync/version`);
+      const result = await response.json();
+      if (!result.success) return;
+
+      const serverVersions = result.versions;
+
+      for (const dataType of ["orders", "directSales", "reservedProducts", "trackedOrders"]) {
+        const serverV = serverVersions[dataType]?.version || 0;
+        const localV = syncVersionsRef.current[dataType] || 0;
+
+        if (serverV > localV) {
+          const pulled = await pullFromServer(dataType);
+          if (pulled && pulled.data) {
+            syncVersionsRef.current[dataType] = pulled.version;
+            switch (dataType) {
+              case "orders":
+                setOrders(pulled.data);
+                await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(pulled.data));
+                break;
+              case "directSales":
+                await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(pulled.data));
+                break;
+              case "reservedProducts":
+                await AsyncStorage.setItem("riva_reserved_products", JSON.stringify(pulled.data));
+                break;
+              case "trackedOrders":
+                setShipmentTrackingList(pulled.data);
+                await AsyncStorage.setItem(TRACKED_ORDERS_KEY, JSON.stringify(pulled.data));
+                break;
+            }
+          }
+        }
+      }
+
+      const now = new Date().toISOString();
+      await AsyncStorage.setItem("riva_last_sync", now);
+      setLastSyncTime(now);
+    } catch (e) {
+      console.log("Check updates error:", e);
+    }
+  }, [isOnline]);
+
+  useEffect(() => {
+    if (!loggedInUser || !isOnline) return;
+    checkAndPullUpdates();
+    const interval = setInterval(checkAndPullUpdates, 30000);
+    return () => clearInterval(interval);
+  }, [loggedInUser, isOnline, checkAndPullUpdates]);
+
   const handleQuickSync = async () => {
     if (isSyncing) return;
     haptic();
     setIsSyncing(true);
     try {
-      await handleBackupData();
+      const ordersData = await AsyncStorage.getItem(STORAGE_KEY);
+      const salesData = await AsyncStorage.getItem("riva_direct_sales");
+      const reservedData = await AsyncStorage.getItem("riva_reserved_products");
+      const trackedData = await AsyncStorage.getItem(TRACKED_ORDERS_KEY);
+
+      await Promise.all([
+        pushToServer("orders", ordersData ? JSON.parse(ordersData) : []),
+        pushToServer("directSales", salesData ? JSON.parse(salesData) : []),
+        pushToServer("reservedProducts", reservedData ? JSON.parse(reservedData) : []),
+        pushToServer("trackedOrders", trackedData ? JSON.parse(trackedData) : []),
+      ]);
+
+      const now = new Date().toISOString();
+      await AsyncStorage.setItem("riva_last_sync", now);
+      setLastSyncTime(now);
+      Alert.alert(t("syncSuccess", language));
+    } catch (e) {
+      Alert.alert(t("syncFailed", language));
     } finally {
       setIsSyncing(false);
     }
@@ -1139,6 +1239,28 @@ export default function LatestOrdersScreen() {
       if (diffHr < 24) return language === "ar" ? `منذ ${diffHr} ساعة` : `${diffHr}h ago`;
       return language === "ar" ? `منذ ${diffDay} يوم` : `${diffDay}d ago`;
     } catch { return ""; }
+  };
+
+  const saveOrdersAndSync = async (updated: FullOrder[]) => {
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setOrders(updated);
+    pushToServer("orders", updated);
+  };
+
+  const saveSalesAndSync = async (updated: any[]) => {
+    await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(updated));
+    pushToServer("directSales", updated);
+  };
+
+  const saveReservedAndSync = async (updated: any[]) => {
+    await AsyncStorage.setItem("riva_reserved_products", JSON.stringify(updated));
+    pushToServer("reservedProducts", updated);
+  };
+
+  const saveTrackedAndSync = async (updated: TrackedOrder[]) => {
+    setShipmentTrackingList(updated);
+    await AsyncStorage.setItem(TRACKED_ORDERS_KEY, JSON.stringify(updated));
+    pushToServer("trackedOrders", updated);
   };
 
   const [formOrderType, setFormOrderType] = useState("clothes");
@@ -1193,6 +1315,7 @@ export default function LatestOrdersScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
+    await checkAndPullUpdates();
     await loadOrders();
     setRefreshing(false);
   };
@@ -1356,8 +1479,7 @@ export default function LatestOrdersScreen() {
         estimatedDeliveryMax: existingOrder?.estimatedDeliveryMax || formatD(maxDate),
       };
       const updated = orders.map(o => o.id === editingOrderId ? updatedOrder : o);
-      setOrders(updated);
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      await saveOrdersAndSync(updated);
       setModalVisible(false);
       resetForm();
       Alert.alert(t("orderUpdated", language));
@@ -1395,8 +1517,7 @@ export default function LatestOrdersScreen() {
     };
 
     const updated = [newOrder, ...orders];
-    setOrders(updated);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    await saveOrdersAndSync(updated);
 
     try {
       const reservedKey = "riva_reserved_products";
@@ -1409,7 +1530,9 @@ export default function LatestOrdersScreen() {
         orderNumber: newOrder.orderNumber,
         date: newOrder.date,
       }));
-      await AsyncStorage.setItem(reservedKey, JSON.stringify([...newReservedItems, ...existingReserved]));
+      const updatedReserved = [...newReservedItems, ...existingReserved];
+      await AsyncStorage.setItem(reservedKey, JSON.stringify(updatedReserved));
+      pushToServer("reservedProducts", updatedReserved);
     } catch {}
 
     setModalVisible(false);
@@ -1449,8 +1572,7 @@ export default function LatestOrdersScreen() {
     if (!deleteConfirmId) return;
     haptic();
     const updated = orders.filter((o) => o.id !== deleteConfirmId);
-    setOrders(updated);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    await saveOrdersAndSync(updated);
     setDeleteConfirmId(null);
   };
 
@@ -1476,7 +1598,7 @@ export default function LatestOrdersScreen() {
     haptic();
     const updated = existingSales.filter(s => s.id !== id);
     setExistingSales(updated);
-    await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(updated));
+    await saveSalesAndSync(updated);
   };
 
   const [saleImages, setSaleImages] = useState<string[]>([]);
@@ -1515,7 +1637,7 @@ export default function LatestOrdersScreen() {
       const stored = await AsyncStorage.getItem("riva_direct_sales");
       const existing = stored ? JSON.parse(stored) : [];
       const updated = [...newItems, ...existing];
-      await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(updated));
+      await saveSalesAndSync(updated);
     } catch {}
     setSaleModalVisible(false);
     setSaleImageUri("");
@@ -1574,8 +1696,7 @@ export default function LatestOrdersScreen() {
     if (!trackingInput.trim() || !trackingOrderId) return;
     haptic();
     const updated = orders.map(o => o.id === trackingOrderId ? { ...o, trackingNumber: trackingInput.trim() } : o);
-    setOrders(updated);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    await saveOrdersAndSync(updated);
 
     try {
       const stored = await AsyncStorage.getItem("riva_tracked_orders");
@@ -1670,14 +1791,13 @@ export default function LatestOrdersScreen() {
           price: String(p.price),
         }));
         const updated = [...newSaleItems, ...existing];
-        await AsyncStorage.setItem("riva_direct_sales", JSON.stringify(updated));
+        await saveSalesAndSync(updated);
         Alert.alert(t("addedToDirectSales", language));
       } catch {}
     }
 
     const updated = orders.map(o => o.id === cancellingOrder.id ? { ...o, status: "cancelled" as const } : o);
-    setOrders(updated);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    await saveOrdersAndSync(updated);
     setCancelDirectSaleVisible(false);
     setCancellingOrder(null);
     setStatusOrder(null);
@@ -1688,8 +1808,7 @@ export default function LatestOrdersScreen() {
     haptic();
     const count = receivedItemCount;
     const updated = orders.map(o => o.id === receivedOrder.id ? { ...o, status: "received" as const, receivedItemCount: count } : o);
-    setOrders(updated);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    await saveOrdersAndSync(updated);
     setReceivedConfirmVisible(false);
     setReceivedOrder(null);
     Alert.alert(t("orderMarkedReceived", language));
@@ -1834,8 +1953,7 @@ export default function LatestOrdersScreen() {
     };
 
     const updatedOrders = [replacementOrder, ...orders];
-    setOrders(updatedOrders);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedOrders));
+    await saveOrdersAndSync(updatedOrders);
 
     setReplaceModalVisible(false);
     setReplaceOrder(null);
@@ -4497,8 +4615,7 @@ export default function LatestOrdersScreen() {
                           style: "destructive",
                           onPress: async () => {
                             const reset = orders.map(o => ({ ...o, status: "pending" as const, receivedItemCount: undefined }));
-                            setOrders(reset);
-                            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(reset));
+                            await saveOrdersAndSync(reset);
                             Alert.alert(t("accountingReset", language));
                           },
                         },
@@ -4566,8 +4683,7 @@ export default function LatestOrdersScreen() {
                                       ? { ...o, status: "pending" as const, receivedItemCount: undefined }
                                       : o
                                   );
-                                  setOrders(reset);
-                                  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(reset));
+                                  await saveOrdersAndSync(reset);
                                   Alert.alert(t("accountingReset", language));
                                 },
                               },

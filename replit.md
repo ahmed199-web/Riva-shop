@@ -69,7 +69,15 @@ Preferred communication style: Simple, everyday language.
 ## External Dependencies
 
 ### Required Services
-- **PostgreSQL Database**: Required for Drizzle ORM. Needs `DATABASE_URL` environment variable. Used for user data persistence (schema defined but not yet fully integrated)
+- **PostgreSQL Database**: Required for Drizzle ORM. Needs `DATABASE_URL` environment variable. Used for user data persistence, data backups, and shared team sync
+
+### Shared Team Sync
+- **Real-time sync**: All staff devices share the same data through PostgreSQL `shared_data` table
+- **Auto-sync**: Polls server every 30 seconds for version changes; pulls updates when server version > local version
+- **Push on change**: Every data modification (orders, sales, tracking) is immediately pushed to server
+- **Versioned data**: Each data type (orders, directSales, reservedProducts, trackedOrders) has an incrementing version number
+- **API endpoints**: `GET /api/sync/version` (check versions), `GET /api/sync/:dataType` (pull data), `POST /api/sync/:dataType` (push data)
+- **Offline resilient**: Sync errors are silently logged; local AsyncStorage serves as cache when offline
 
 ### Key NPM Packages
 - **expo** (~54.0.27) — Core mobile framework

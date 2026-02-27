@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, serial } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, serial, bigint } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -17,6 +17,15 @@ export const dataBackups = pgTable("data_backups", {
   data: text("data").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const sharedData = pgTable("shared_data", {
+  id: serial("id").primaryKey(),
+  dataType: varchar("data_type", { length: 50 }).notNull(),
+  data: text("data").notNull(),
+  version: bigint("version", { mode: "number" }).notNull().default(1),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: varchar("updated_by", { length: 255 }),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
