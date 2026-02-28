@@ -1192,11 +1192,11 @@ export default function LatestOrdersScreen() {
   }, [isOnline]);
 
   useEffect(() => {
-    if (!loggedInUser || !isOnline) return;
+    if (!currentUser || !isOnline) return;
     checkAndPullUpdates();
     const interval = setInterval(checkAndPullUpdates, 30000);
     return () => clearInterval(interval);
-  }, [loggedInUser, isOnline, checkAndPullUpdates]);
+  }, [currentUser, isOnline, checkAndPullUpdates]);
 
   const handleQuickSync = async () => {
     if (isSyncing) return;
