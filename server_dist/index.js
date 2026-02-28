@@ -365,6 +365,15 @@ function configureExpoAndLanding(app2) {
     }
     next();
   });
+  app2.get("/privacy-policy", (_req, res) => {
+    const privacyPath = path.resolve(process.cwd(), "server", "templates", "privacy-policy.html");
+    if (fs.existsSync(privacyPath)) {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.sendFile(privacyPath);
+    } else {
+      res.status(404).send("Not found");
+    }
+  });
   app2.get("/icon.png", (_req, res) => {
     const iconPath = path.resolve(process.cwd(), "assets", "images", "icon.png");
     if (fs.existsSync(iconPath)) {
