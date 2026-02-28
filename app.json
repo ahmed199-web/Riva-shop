@@ -19,7 +19,7 @@
     },
     "android": {
       "package": "com.riva.shopping",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#050E3C",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
