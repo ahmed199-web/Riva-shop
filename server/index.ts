@@ -198,6 +198,16 @@ function configureExpoAndLanding(app: express.Application) {
     next();
   });
 
+  app.get("/privacy-policy", (_req: Request, res: Response) => {
+    const privacyPath = path.resolve(process.cwd(), "server", "templates", "privacy-policy.html");
+    if (fs.existsSync(privacyPath)) {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.sendFile(privacyPath);
+    } else {
+      res.status(404).send("Not found");
+    }
+  });
+
   app.get("/icon.png", (_req: Request, res: Response) => {
     const iconPath = path.resolve(process.cwd(), "assets", "images", "icon.png");
     if (fs.existsSync(iconPath)) {
