@@ -1194,7 +1194,7 @@ export default function LatestOrdersScreen() {
   useEffect(() => {
     if (!currentUser || !isOnline) return;
     checkAndPullUpdates();
-    const interval = setInterval(checkAndPullUpdates, 30000);
+    const interval = setInterval(checkAndPullUpdates, 10000);
     return () => clearInterval(interval);
   }, [currentUser, isOnline, checkAndPullUpdates]);
 
