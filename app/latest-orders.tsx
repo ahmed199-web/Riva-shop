@@ -1114,6 +1114,45 @@ export default function LatestOrdersScreen() {
     }
   };
 
+  const uploadImageToServer = async (localUri: string): Promise<string> => {
+    try {
+      if (localUri.startsWith("/api/images/") || localUri.startsWith("http")) {
+        return localUri;
+      }
+      let base64Data: string;
+      if (Platform.OS === "web") {
+        const response = await fetch(localUri);
+        const blob = await response.blob();
+        const reader = new FileReader();
+        base64Data = await new Promise<string>((resolve, reject) => {
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      } else {
+        const FileSystem = require("expo-file-system");
+        const b64 = await FileSystem.readAsStringAsync(localUri, { encoding: FileSystem.EncodingType.Base64 });
+        const ext = localUri.split(".").pop()?.split("?")[0] || "jpg";
+        const mime = ext === "png" ? "image/png" : "image/jpeg";
+        base64Data = `data:${mime};base64,${b64}`;
+      }
+      const ext = localUri.split(".").pop()?.split("?")[0] || "jpg";
+      const filename = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${ext}`;
+      const uploadRes = await fetch(`${getApiBase()}/api/upload-image`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageData: base64Data, filename }),
+      });
+      const result = await uploadRes.json();
+      if (result.success) {
+        return `${getApiBase()}${result.imageUrl}`;
+      }
+    } catch (e) {
+      console.log("Image upload error:", e);
+    }
+    return localUri;
+  };
+
   const syncVersionsRef = useRef<Record<string, number>>({});
 
   const pushToServer = async (dataType: string, data: any[]) => {
@@ -1207,12 +1246,14 @@ export default function LatestOrdersScreen() {
       const salesData = await AsyncStorage.getItem("riva_direct_sales");
       const reservedData = await AsyncStorage.getItem("riva_reserved_products");
       const trackedData = await AsyncStorage.getItem(TRACKED_ORDERS_KEY);
+      const storiesData = await AsyncStorage.getItem("@riva_stories");
 
       await Promise.all([
         pushToServer("orders", ordersData ? JSON.parse(ordersData) : []),
         pushToServer("directSales", salesData ? JSON.parse(salesData) : []),
         pushToServer("reservedProducts", reservedData ? JSON.parse(reservedData) : []),
         pushToServer("trackedOrders", trackedData ? JSON.parse(trackedData) : []),
+        pushToServer("stories", storiesData ? JSON.parse(storiesData) : []),
       ]);
 
       const now = new Date().toISOString();
@@ -1370,13 +1411,17 @@ export default function LatestOrdersScreen() {
     });
 
     if (!result.canceled && result.assets.length > 0) {
-      const newProducts: ProductItem[] = result.assets.map((asset) => ({
-        id: Date.now().toString() + Math.random().toString(36).substr(2, 9) + asset.uri.slice(-6),
-        imageUri: asset.uri,
-        size: "",
-        price: 0,
-        quantity: 1,
-      }));
+      const newProducts: ProductItem[] = [];
+      for (const asset of result.assets) {
+        const serverUri = await uploadImageToServer(asset.uri);
+        newProducts.push({
+          id: Date.now().toString() + Math.random().toString(36).substr(2, 9) + asset.uri.slice(-6),
+          imageUri: serverUri,
+          size: "",
+          price: 0,
+          quantity: 1,
+        });
+      }
       setFormProducts((prev) => [...prev, ...newProducts]);
     }
   };
@@ -1401,7 +1446,8 @@ export default function LatestOrdersScreen() {
       quality: 0.7,
     });
     if (!result.canceled && result.assets[0]) {
-      setFormAccountScreenshot(result.assets[0].uri);
+      const serverUri = await uploadImageToServer(result.assets[0].uri);
+      setFormAccountScreenshot(serverUri);
     }
   };
 
@@ -1625,14 +1671,18 @@ export default function LatestOrdersScreen() {
       Alert.alert(t("fillRequired", language));
       return;
     }
-    const newItems = imagesToSave.map(uri => ({
-      id: Date.now().toString() + Math.random().toString(36).substr(2, 9) + uri.slice(-6),
-      imageUri: uri,
-      title: t(saleType as any, language),
-      category: saleType,
-      size: saleSize === "غير ذلك" ? saleCustomSize || saleSize : saleSize,
-      price: salePrice.trim() || "0",
-    }));
+    const newItems = [];
+    for (const uri of imagesToSave) {
+      const serverUri = await uploadImageToServer(uri);
+      newItems.push({
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 9) + uri.slice(-6),
+        imageUri: serverUri,
+        title: t(saleType as any, language),
+        category: saleType,
+        size: saleSize === "غير ذلك" ? saleCustomSize || saleSize : saleSize,
+        price: salePrice.trim() || "0",
+      });
+    }
     try {
       const stored = await AsyncStorage.getItem("riva_direct_sales");
       const existing = stored ? JSON.parse(stored) : [];
@@ -1660,7 +1710,8 @@ export default function LatestOrdersScreen() {
     });
     if (!result.canceled && result.assets.length > 0) {
       for (const asset of result.assets) {
-        await addStoryFn(asset.uri, storyCategory);
+        const serverUri = await uploadImageToServer(asset.uri);
+        await addStoryFn(serverUri, storyCategory);
       }
       setStoryModalVisible(false);
       setStoryImageUri("");

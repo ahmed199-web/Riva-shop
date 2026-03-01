@@ -73,10 +73,13 @@ Preferred communication style: Simple, everyday language.
 
 ### Shared Team Sync
 - **Real-time sync**: All staff devices share the same data through PostgreSQL `shared_data` table
-- **Auto-sync**: Polls server every 30 seconds for version changes; pulls updates when server version > local version
-- **Push on change**: Every data modification (orders, sales, tracking) is immediately pushed to server
-- **Versioned data**: Each data type (orders, directSales, reservedProducts, trackedOrders) has an incrementing version number
+- **Auto-sync**: Polls server every 10 seconds for version changes; pulls updates when server version > local version
+- **Push on change**: Every data modification (orders, sales, tracking, stories) is immediately pushed to server
+- **Versioned data**: Each data type (orders, directSales, reservedProducts, trackedOrders, stories) has an incrementing version number
 - **API endpoints**: `GET /api/sync/version` (check versions), `GET /api/sync/:dataType` (pull data), `POST /api/sync/:dataType` (push data)
+- **Image sync**: Images are uploaded to server via `POST /api/upload-image` (base64) and served via `GET /api/images/:filename`. All image URIs (products, account screenshots, direct sales, stories) are converted to server URLs before syncing
+- **Direct sales sync**: `direct-sales.tsx` pulls from server on load and auto-syncs every 10 seconds; deletions are also pushed to server
+- **Story sync**: Stories are synced via the shared sync system; `StoryContext` pushes on add/delete and pulls every 10 seconds
 - **Offline resilient**: Sync errors are silently logged; local AsyncStorage serves as cache when offline
 
 ### Key NPM Packages

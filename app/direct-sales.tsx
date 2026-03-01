@@ -26,6 +26,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 
+const getApiBase = () => {
+  return Platform.OS === "web"
+    ? ""
+    : `https://${process.env.EXPO_PUBLIC_DOMAIN || ""}`;
+};
+
 const headerDirectBg = require("@/assets/images/header-direct.jpg");
 const rivaLogo = require("@/assets/images/riva-logo.jpg");
 const { width, height } = Dimensions.get("window");
@@ -177,20 +183,86 @@ export default function DirectSalesScreen() {
   const colors = getColors(isDark);
   const isAr = language === "ar";
 
+  const syncVersionRef = useRef<number>(0);
+
+  const pushSalesToServer = async (data: SaleItem[]) => {
+    try {
+      const response = await fetch(`${getApiBase()}/api/sync/directSales`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data, deviceId: "direct_sales_sync" }),
+      });
+      const result = await response.json();
+      if (result.success) {
+        syncVersionRef.current = result.version;
+      }
+    } catch (e) {
+      console.log("Direct sales push error:", e);
+    }
+  };
+
+  const pullSalesFromServer = async (): Promise<SaleItem[] | null> => {
+    try {
+      const response = await fetch(`${getApiBase()}/api/sync/directSales`);
+      const result = await response.json();
+      if (result.success && result.data) {
+        syncVersionRef.current = result.version || 0;
+        return result.data;
+      }
+    } catch (e) {
+      console.log("Direct sales pull error:", e);
+    }
+    return null;
+  };
+
   const loadItems = useCallback(async () => {
     try {
-      const stored = await AsyncStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        setItems(JSON.parse(stored));
+      const serverData = await pullSalesFromServer();
+      if (serverData && serverData.length > 0) {
+        setItems(serverData);
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(serverData));
+      } else {
+        const stored = await AsyncStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const localItems = JSON.parse(stored);
+          setItems(localItems);
+          if (localItems.length > 0) {
+            pushSalesToServer(localItems);
+          }
+        }
       }
     } catch (e) {
       console.error("Failed to load items", e);
+      try {
+        const stored = await AsyncStorage.getItem(STORAGE_KEY);
+        if (stored) setItems(JSON.parse(stored));
+      } catch {}
     }
   }, []);
 
   useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      try {
+        const response = await fetch(`${getApiBase()}/api/sync/version`);
+        const result = await response.json();
+        if (result.success && result.versions?.directSales) {
+          const serverVersion = result.versions.directSales.version;
+          if (serverVersion > syncVersionRef.current) {
+            const serverData = await pullSalesFromServer();
+            if (serverData) {
+              setItems(serverData);
+              await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(serverData));
+            }
+          }
+        }
+      } catch {}
+    }, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -235,6 +307,7 @@ export default function DirectSalesScreen() {
             const updated = items.filter((i) => i.id !== id);
             setItems(updated);
             await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+            pushSalesToServer(updated);
           },
         },
       ]

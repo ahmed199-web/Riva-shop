@@ -123,7 +123,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/sync/:dataType", async (req, res) => {
     try {
       const { dataType } = req.params;
-      const validTypes = ["orders", "directSales", "reservedProducts", "staffMembers", "trackedOrders"];
+      const validTypes = ["orders", "directSales", "reservedProducts", "staffMembers", "trackedOrders", "stories"];
       if (!validTypes.includes(dataType)) {
         return res.status(400).json({ error: "Invalid data type" });
       }
@@ -152,7 +152,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/sync/:dataType", async (req, res) => {
     try {
       const { dataType } = req.params;
-      const validTypes = ["orders", "directSales", "reservedProducts", "staffMembers", "trackedOrders"];
+      const validTypes = ["orders", "directSales", "reservedProducts", "staffMembers", "trackedOrders", "stories"];
       if (!validTypes.includes(dataType)) {
         return res.status(400).json({ error: "Invalid data type" });
       }
