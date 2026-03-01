@@ -1544,9 +1544,19 @@ export default function LatestOrdersScreen() {
 
     let seq = 1;
     try {
-      const storedSeq = await AsyncStorage.getItem(ORDER_SEQ_KEY);
-      if (storedSeq) seq = parseInt(storedSeq) + 1;
-    } catch {}
+      const seqRes = await fetch(`${getApiBase()}/api/order-sequence/next`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId: "order_seq" }),
+      });
+      const seqResult = await seqRes.json();
+      if (seqResult.success) seq = seqResult.sequence;
+    } catch {
+      try {
+        const storedSeq = await AsyncStorage.getItem(ORDER_SEQ_KEY);
+        if (storedSeq) seq = parseInt(storedSeq) + 1;
+      } catch {}
+    }
     await AsyncStorage.setItem(ORDER_SEQ_KEY, seq.toString());
 
     const newOrder: FullOrder = {
@@ -1969,9 +1979,19 @@ export default function LatestOrdersScreen() {
 
     let seq = 1;
     try {
-      const storedSeq = await AsyncStorage.getItem(ORDER_SEQ_KEY);
-      if (storedSeq) seq = parseInt(storedSeq) + 1;
-    } catch {}
+      const seqRes = await fetch(`${getApiBase()}/api/order-sequence/next`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId: "order_seq" }),
+      });
+      const seqResult = await seqRes.json();
+      if (seqResult.success) seq = seqResult.sequence;
+    } catch {
+      try {
+        const storedSeq = await AsyncStorage.getItem(ORDER_SEQ_KEY);
+        if (storedSeq) seq = parseInt(storedSeq) + 1;
+      } catch {}
+    }
     await AsyncStorage.setItem(ORDER_SEQ_KEY, seq.toString());
     const oldItems = replaceOrder.products.filter(p => selectedReplaceItems.includes(p.id));
     const oldTotal = oldItems.reduce((sum, p) => sum + (p.price * p.quantity), 0);

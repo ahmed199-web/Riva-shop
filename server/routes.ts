@@ -149,6 +149,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/order-sequence/next", async (req, res) => {
+    try {
+      const seqType = "orderSequence";
+      const existing = await db.select().from(sharedData)
+        .where(eq(sharedData.dataType, seqType))
+        .limit(1);
+
+      let nextSeq = 1;
+
+      if (existing.length > 0) {
+        nextSeq = existing[0].version + 1;
+        await db.update(sharedData)
+          .set({
+            data: JSON.stringify({ sequence: nextSeq }),
+            version: nextSeq,
+            updatedAt: new Date(),
+            updatedBy: req.body.deviceId || "unknown",
+          })
+          .where(eq(sharedData.dataType, seqType));
+      } else {
+        const ordersRow = await db.select().from(sharedData)
+          .where(eq(sharedData.dataType, "orders"))
+          .limit(1);
+
+        if (ordersRow.length > 0) {
+          try {
+            const orders = JSON.parse(ordersRow[0].data);
+            if (Array.isArray(orders) && orders.length > 0) {
+              const maxNum = Math.max(...orders.map((o: any) => o.orderNumber || 0));
+              nextSeq = maxNum + 1;
+            }
+          } catch {}
+        }
+
+        await db.insert(sharedData).values({
+          dataType: seqType,
+          data: JSON.stringify({ sequence: nextSeq }),
+          version: nextSeq,
+          updatedBy: req.body.deviceId || "unknown",
+        });
+      }
+
+      res.json({ success: true, sequence: nextSeq });
+    } catch (error) {
+      console.error("Order sequence error:", error);
+      res.status(500).json({ error: "Failed to get next sequence" });
+    }
+  });
+
   app.post("/api/sync/:dataType", async (req, res) => {
     try {
       const { dataType } = req.params;

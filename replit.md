@@ -74,9 +74,13 @@ Preferred communication style: Simple, everyday language.
 ### Shared Team Sync
 - **Real-time sync**: All staff devices share the same data through PostgreSQL `shared_data` table
 - **Auto-sync**: Polls server every 10 seconds for version changes; pulls updates when server version > local version
-- **Push on change**: Every data modification (orders, sales, tracking, stories) is immediately pushed to server
-- **Versioned data**: Each data type (orders, directSales, reservedProducts, trackedOrders, stories) has an incrementing version number
-- **API endpoints**: `GET /api/sync/version` (check versions), `GET /api/sync/:dataType` (pull data), `POST /api/sync/:dataType` (push data)
+- **Push on change**: Every data modification (orders, sales, tracking, stories, staff) is immediately pushed to server
+- **Versioned data**: Each data type (orders, directSales, reservedProducts, trackedOrders, stories, staffMembers) has an incrementing version number
+- **API endpoints**: `GET /api/sync/version` (check versions), `GET /api/sync/:dataType` (pull data), `POST /api/sync/:dataType` (push data), `POST /api/order-sequence/next` (atomic order number)
+- **Order sequence sync**: Order numbers are generated atomically on the server via `POST /api/order-sequence/next` to prevent duplicate numbers across devices. Falls back to local AsyncStorage if offline
+- **Staff sync**: Staff member add/remove operations push to server immediately via `saveStaffAndSync`
+- **Manage-orders sync**: `manage-orders.tsx` pulls tracked orders from server on load, pushes changes, and auto-polls every 10 seconds
+- **Reservations sync**: `reservations.tsx` and `home.tsx` pull reserved products from server on load
 - **Image sync**: Images are uploaded to server via `POST /api/upload-image` (base64) and served via `GET /api/images/:filename`. All image URIs (products, account screenshots, direct sales, stories) are converted to server URLs before syncing
 - **Direct sales sync**: `direct-sales.tsx` pulls from server on load and auto-syncs every 10 seconds; deletions are also pushed to server
 - **Story sync**: Stories are synced via the shared sync system; `StoryContext` pushes on add/delete and pulls every 10 seconds
