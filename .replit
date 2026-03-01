@@ -70,12 +70,8 @@ META_PAGE_TOKENS = "{\"hijab\":\"EAASSDM5jLawBQZCAnRjAkjlz8UQgXcaCnBZBJ0BO04AWhm
 
 [[ports]]
 localPort = 5000
-externalPort = 5000
-
-[[ports]]
-localPort = 8081
 externalPort = 80
 
 [[ports]]
-localPort = 8082
-externalPort = 3000
+localPort = 8081
+externalPort = 8081
