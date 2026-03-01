@@ -4,8 +4,8 @@ import { createHash } from "crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { db } from "./db";
-import { dataBackups, sharedData } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { dataBackups, sharedData, messengerConversations, messengerMessages } from "@shared/schema";
+import { eq, desc, and } from "drizzle-orm";
 
 function generateDeviceToken(deviceId: string): string {
   const secret = process.env.SESSION_SECRET || "riva_backup_secret_2024";
@@ -291,6 +291,207 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
+  });
+
+  const VERIFY_TOKEN = "riva_webhook_verify_2024";
+
+  app.get("/api/webhook/messenger", (req, res) => {
+    const mode = req.query["hub.mode"];
+    const token = req.query["hub.verify_token"];
+    const challenge = req.query["hub.challenge"];
+
+    if (mode === "subscribe" && token === VERIFY_TOKEN) {
+      console.log("Webhook verified for Messenger");
+      return res.status(200).send(challenge);
+    }
+    res.sendStatus(403);
+  });
+
+  app.post("/api/webhook/messenger", async (req, res) => {
+    try {
+      const body = req.body;
+      if (body.object !== "page" && body.object !== "instagram") {
+        return res.sendStatus(404);
+      }
+
+      const platform = body.object === "instagram" ? "instagram" : "messenger";
+
+      for (const entry of body.entry || []) {
+        for (const event of entry.messaging || []) {
+          const senderId = event.sender?.id;
+          if (!senderId) continue;
+
+          const pageId = event.recipient?.id;
+          const isFromPage = senderId === pageId;
+
+          let messageText = event.message?.text || null;
+          let attachmentUrl = null;
+          let attachmentType = null;
+
+          if (event.message?.attachments?.length > 0) {
+            const att = event.message.attachments[0];
+            attachmentUrl = att.payload?.url || null;
+            attachmentType = att.type || null;
+          }
+
+          if (!messageText && !attachmentUrl) continue;
+
+          let conv = await db.select().from(messengerConversations)
+            .where(and(
+              eq(messengerConversations.senderId, senderId),
+              eq(messengerConversations.platform, platform)
+            ))
+            .limit(1);
+
+          let convId: number;
+
+          if (conv.length === 0) {
+            let senderName = senderId;
+            let profilePic = null;
+
+            const PAGE_TOKEN = process.env.META_PAGE_ACCESS_TOKEN;
+            if (PAGE_TOKEN && !isFromPage) {
+              try {
+                const profileRes = await fetch(
+                  `https://graph.facebook.com/${senderId}?fields=name,profile_pic&access_token=${PAGE_TOKEN}`
+                );
+                const profile = await profileRes.json() as any;
+                if (profile.name) senderName = profile.name;
+                if (profile.profile_pic) profilePic = profile.profile_pic;
+              } catch {}
+            }
+
+            const inserted = await db.insert(messengerConversations).values({
+              senderId,
+              senderName,
+              senderProfilePic: profilePic,
+              platform,
+              lastMessage: messageText || `[${attachmentType}]`,
+              unreadCount: isFromPage ? 0 : 1,
+            }).returning({ id: messengerConversations.id });
+            convId = inserted[0].id;
+          } else {
+            convId = conv[0].id;
+            await db.update(messengerConversations)
+              .set({
+                lastMessage: messageText || `[${attachmentType}]`,
+                lastMessageAt: new Date(),
+                unreadCount: isFromPage ? conv[0].unreadCount : (conv[0].unreadCount || 0) + 1,
+              })
+              .where(eq(messengerConversations.id, convId));
+          }
+
+          await db.insert(messengerMessages).values({
+            conversationId: convId,
+            senderId,
+            messageText,
+            attachmentUrl,
+            attachmentType,
+            isFromPage: isFromPage ? 1 : 0,
+            mid: event.message?.mid || null,
+          });
+        }
+      }
+
+      res.sendStatus(200);
+    } catch (error) {
+      console.error("Webhook error:", error);
+      res.sendStatus(200);
+    }
+  });
+
+  app.get("/api/messenger/conversations", async (_req, res) => {
+    try {
+      const convs = await db.select().from(messengerConversations)
+        .orderBy(desc(messengerConversations.lastMessageAt));
+      res.json({ success: true, conversations: convs });
+    } catch (error) {
+      console.error("Get conversations error:", error);
+      res.status(500).json({ error: "Failed to get conversations" });
+    }
+  });
+
+  app.get("/api/messenger/messages/:conversationId", async (req, res) => {
+    try {
+      const convId = parseInt(req.params.conversationId);
+      const msgs = await db.select().from(messengerMessages)
+        .where(eq(messengerMessages.conversationId, convId))
+        .orderBy(messengerMessages.timestamp);
+
+      await db.update(messengerConversations)
+        .set({ unreadCount: 0 })
+        .where(eq(messengerConversations.id, convId));
+
+      res.json({ success: true, messages: msgs });
+    } catch (error) {
+      console.error("Get messages error:", error);
+      res.status(500).json({ error: "Failed to get messages" });
+    }
+  });
+
+  app.post("/api/messenger/send", async (req, res) => {
+    try {
+      const { conversationId, messageText } = req.body;
+      if (!conversationId || !messageText) {
+        return res.status(400).json({ error: "conversationId and messageText required" });
+      }
+
+      const conv = await db.select().from(messengerConversations)
+        .where(eq(messengerConversations.id, conversationId))
+        .limit(1);
+
+      if (conv.length === 0) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
+
+      const PAGE_TOKEN = process.env.META_PAGE_ACCESS_TOKEN;
+      if (!PAGE_TOKEN) {
+        return res.status(500).json({ error: "Page access token not configured" });
+      }
+
+      const platform = conv[0].platform;
+      const recipientId = conv[0].senderId;
+
+      const apiUrl = platform === "instagram"
+        ? `https://graph.facebook.com/v21.0/me/messages?access_token=${PAGE_TOKEN}`
+        : `https://graph.facebook.com/v21.0/me/messages?access_token=${PAGE_TOKEN}`;
+
+      const sendRes = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipient: { id: recipientId },
+          message: { text: messageText },
+        }),
+      });
+
+      const sendResult = await sendRes.json() as any;
+
+      if (sendResult.error) {
+        console.error("Meta send error:", sendResult.error);
+        return res.status(400).json({ error: sendResult.error.message });
+      }
+
+      await db.insert(messengerMessages).values({
+        conversationId,
+        senderId: "page",
+        messageText,
+        isFromPage: 1,
+        mid: sendResult.message_id || null,
+      });
+
+      await db.update(messengerConversations)
+        .set({
+          lastMessage: messageText,
+          lastMessageAt: new Date(),
+        })
+        .where(eq(messengerConversations.id, conversationId));
+
+      res.json({ success: true, messageId: sendResult.message_id });
+    } catch (error) {
+      console.error("Send message error:", error);
+      res.status(500).json({ error: "Failed to send message" });
+    }
   });
 
   const httpServer = createServer(app);

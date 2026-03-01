@@ -28,6 +28,30 @@ export const sharedData = pgTable("shared_data", {
   updatedBy: varchar("updated_by", { length: 255 }),
 });
 
+export const messengerConversations = pgTable("messenger_conversations", {
+  id: serial("id").primaryKey(),
+  senderId: varchar("sender_id", { length: 255 }).notNull(),
+  senderName: varchar("sender_name", { length: 255 }),
+  senderProfilePic: text("sender_profile_pic"),
+  platform: varchar("platform", { length: 20 }).notNull().default("messenger"),
+  lastMessage: text("last_message"),
+  lastMessageAt: timestamp("last_message_at").defaultNow(),
+  unreadCount: bigint("unread_count", { mode: "number" }).notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const messengerMessages = pgTable("messenger_messages", {
+  id: serial("id").primaryKey(),
+  conversationId: bigint("conversation_id", { mode: "number" }).notNull(),
+  senderId: varchar("sender_id", { length: 255 }).notNull(),
+  messageText: text("message_text"),
+  attachmentUrl: text("attachment_url"),
+  attachmentType: varchar("attachment_type", { length: 50 }),
+  isFromPage: bigint("is_from_page", { mode: "number" }).notNull().default(0),
+  timestamp: timestamp("timestamp").defaultNow(),
+  mid: varchar("mid", { length: 255 }),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
