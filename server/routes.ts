@@ -1,6 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import { createHash } from "crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { db } from "./db";
 import { dataBackups, sharedData } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
@@ -195,6 +197,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Sync push error:", error);
       res.status(500).json({ error: "Failed to sync data" });
+    }
+  });
+
+  const uploadsDir = path.resolve(process.cwd(), "uploads");
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+
+  app.post("/api/upload-image", async (req, res) => {
+    try {
+      const { imageData, filename } = req.body;
+      if (!imageData || !filename) {
+        return res.status(400).json({ error: "imageData and filename required" });
+      }
+
+      const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const base64Data = imageData.replace(/^data:image\/\w+;base64,/, "");
+      const buffer = Buffer.from(base64Data, "base64");
+
+      if (buffer.length > 10 * 1024 * 1024) {
+        return res.status(413).json({ error: "Image too large" });
+      }
+
+      fs.writeFileSync(path.join(uploadsDir, safeFilename), buffer);
+
+      const imageUrl = `/api/images/${safeFilename}`;
+      res.json({ success: true, imageUrl });
+    } catch (error) {
+      console.error("Upload error:", error);
+      res.status(500).json({ error: "Upload failed" });
+    }
+  });
+
+  app.get("/api/images/:filename", (req, res) => {
+    const safeFilename = req.params.filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const filePath = path.join(uploadsDir, safeFilename);
+    if (fs.existsSync(filePath)) {
+      res.sendFile(filePath);
+    } else {
+      res.status(404).json({ error: "Image not found" });
     }
   });
 
