@@ -66,3 +66,11 @@ ensurePreviewReachable = "/status"
 
 [userenv.shared]
 EXPO_TOKEN = "JcMR6igXATeEG4mIV2gvvdpmeOwpZo6y7DMDc7Oj"
+
+[[ports]]
+localPort = 5000
+externalPort = 5000
+
+[[ports]]
+localPort = 8081
+externalPort = 80
