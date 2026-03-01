@@ -1115,36 +1115,48 @@ export default function LatestOrdersScreen() {
       if (localUri.startsWith("/api/images/") || localUri.startsWith("http")) {
         return localUri;
       }
-      let base64Data: string;
-      if (Platform.OS === "web") {
+      const apiBase = getApiBase();
+      const ext = localUri.split(".").pop()?.split("?")[0] || "jpg";
+      const filename = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${ext}`;
+      const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+
+      if (Platform.OS !== "web") {
+        const formData = new FormData();
+        formData.append("image", {
+          uri: localUri,
+          name: filename,
+          type: mime,
+        } as any);
+        const uploadRes = await fetch(`${apiBase}/api/upload-image-form`, {
+          method: "POST",
+          body: formData,
+        });
+        const result = await uploadRes.json();
+        if (result.success) {
+          return `${apiBase}${result.imageUrl}`;
+        }
+        console.log("Upload form failed:", JSON.stringify(result));
+      } else {
         const response = await fetch(localUri);
         const blob = await response.blob();
         const reader = new FileReader();
-        base64Data = await new Promise<string>((resolve, reject) => {
+        const base64Data = await new Promise<string>((resolve, reject) => {
           reader.onloadend = () => resolve(reader.result as string);
           reader.onerror = reject;
           reader.readAsDataURL(blob);
         });
-      } else {
-        const FileSystem = require("expo-file-system");
-        const b64 = await FileSystem.readAsStringAsync(localUri, { encoding: FileSystem.EncodingType.Base64 });
-        const ext = localUri.split(".").pop()?.split("?")[0] || "jpg";
-        const mime = ext === "png" ? "image/png" : "image/jpeg";
-        base64Data = `data:${mime};base64,${b64}`;
+        const uploadRes = await fetch(`${apiBase}/api/upload-image`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageData: base64Data, filename }),
+        });
+        const result = await uploadRes.json();
+        if (result.success) {
+          return `${apiBase}${result.imageUrl}`;
+        }
       }
-      const ext = localUri.split(".").pop()?.split("?")[0] || "jpg";
-      const filename = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${ext}`;
-      const uploadRes = await fetch(`${getApiBase()}/api/upload-image`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageData: base64Data, filename }),
-      });
-      const result = await uploadRes.json();
-      if (result.success) {
-        return `${getApiBase()}${result.imageUrl}`;
-      }
-    } catch (e) {
-      console.log("Image upload error:", e);
+    } catch (e: any) {
+      console.log("Image upload error:", e?.message || e);
     }
     return localUri;
   };

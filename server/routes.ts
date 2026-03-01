@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import { createHash } from "crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import multer from "multer";
 import { db } from "./db";
 import { dataBackups, sharedData, messengerConversations, messengerMessages, imageStore } from "@shared/schema";
 import { eq, desc, and } from "drizzle-orm";
@@ -253,6 +254,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
   if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
+
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 },
+  });
+
+  app.post("/api/upload-image-form", upload.single("image"), async (req, res) => {
+    try {
+      const file = req.file;
+      if (!file) {
+        return res.status(400).json({ error: "No image file provided" });
+      }
+      const ext = path.extname(file.originalname || ".jpg").replace(".", "") || "jpg";
+      const safeFilename = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${ext}`;
+      
+      fs.writeFileSync(path.join(uploadsDir, safeFilename), file.buffer);
+
+      const mimeMap: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp" };
+      const mimeType = mimeMap[ext] || file.mimetype || "image/jpeg";
+      const base64Data = `data:${mimeType};base64,${file.buffer.toString("base64")}`;
+
+      try {
+        const existing = await db.select().from(imageStore).where(eq(imageStore.filename, safeFilename)).limit(1);
+        if (existing.length > 0) {
+          await db.update(imageStore).set({ data: base64Data, mimeType }).where(eq(imageStore.filename, safeFilename));
+        } else {
+          await db.insert(imageStore).values({ filename: safeFilename, data: base64Data, mimeType });
+        }
+      } catch (dbErr) {
+        console.log("Image DB store fallback to file only:", dbErr);
+      }
+
+      res.json({ success: true, imageUrl: `/api/images/${safeFilename}` });
+    } catch (error) {
+      console.error("Upload form error:", error);
+      res.status(500).json({ error: "Upload failed" });
+    }
+  });
 
   app.post("/api/upload-image", async (req, res) => {
     try {
