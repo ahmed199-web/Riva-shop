@@ -785,8 +785,7 @@ export default function LatestOrdersScreen() {
       isAdmin: true,
     };
     const updated = [admin];
-    setStaffMembers(updated);
-    await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    await saveStaffAndSync(updated);
     await AsyncStorage.setItem(LOGGED_IN_KEY, admin.id);
     setCurrentUser(admin);
     setIsFirstTime(false);
@@ -856,8 +855,7 @@ export default function LatestOrdersScreen() {
       isAdmin: false,
     };
     const updated = [...staffMembers, newStaff];
-    setStaffMembers(updated);
-    await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    await saveStaffAndSync(updated);
     setNewStaffUsername("");
     setNewStaffPassword("");
     setAddStaffMode(false);
@@ -867,8 +865,7 @@ export default function LatestOrdersScreen() {
   const handleRemoveStaff = async (id: string) => {
     haptic();
     const updated = staffMembers.filter((s) => s.id !== id);
-    setStaffMembers(updated);
-    await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    await saveStaffAndSync(updated);
     Alert.alert(t("staffRemoved", language));
   };
 
@@ -1194,7 +1191,7 @@ export default function LatestOrdersScreen() {
 
       const serverVersions = result.versions;
 
-      for (const dataType of ["orders", "directSales", "reservedProducts", "trackedOrders"]) {
+      for (const dataType of ["orders", "directSales", "reservedProducts", "trackedOrders", "staffMembers"]) {
         const serverV = serverVersions[dataType]?.version || 0;
         const localV = syncVersionsRef.current[dataType] || 0;
 
@@ -1216,6 +1213,10 @@ export default function LatestOrdersScreen() {
               case "trackedOrders":
                 setShipmentTrackingList(pulled.data);
                 await AsyncStorage.setItem(TRACKED_ORDERS_KEY, JSON.stringify(pulled.data));
+                break;
+              case "staffMembers":
+                setStaffMembers(pulled.data);
+                await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(pulled.data));
                 break;
             }
           }
@@ -1247,6 +1248,7 @@ export default function LatestOrdersScreen() {
       const reservedData = await AsyncStorage.getItem("riva_reserved_products");
       const trackedData = await AsyncStorage.getItem(TRACKED_ORDERS_KEY);
       const storiesData = await AsyncStorage.getItem("@riva_stories");
+      const staffData = await AsyncStorage.getItem(STAFF_STORAGE_KEY);
 
       await Promise.all([
         pushToServer("orders", ordersData ? JSON.parse(ordersData) : []),
@@ -1254,6 +1256,7 @@ export default function LatestOrdersScreen() {
         pushToServer("reservedProducts", reservedData ? JSON.parse(reservedData) : []),
         pushToServer("trackedOrders", trackedData ? JSON.parse(trackedData) : []),
         pushToServer("stories", storiesData ? JSON.parse(storiesData) : []),
+        pushToServer("staffMembers", staffData ? JSON.parse(staffData) : []),
       ]);
 
       const now = new Date().toISOString();
@@ -1302,6 +1305,12 @@ export default function LatestOrdersScreen() {
     setShipmentTrackingList(updated);
     await AsyncStorage.setItem(TRACKED_ORDERS_KEY, JSON.stringify(updated));
     pushToServer("trackedOrders", updated);
+  };
+
+  const saveStaffAndSync = async (updated: StaffMember[]) => {
+    setStaffMembers(updated);
+    await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    pushToServer("staffMembers", updated);
   };
 
   const [formOrderType, setFormOrderType] = useState("clothes");

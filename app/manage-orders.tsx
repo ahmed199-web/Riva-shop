@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -21,6 +21,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getColors } from "@/constants/colors";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
 import { t } from "@/constants/translations";
+
+const getApiBase = () => {
+  return Platform.OS === "web"
+    ? ""
+    : `https://${process.env.EXPO_PUBLIC_DOMAIN || ""}`;
+};
 
 const STORAGE_KEY = "riva_tracked_orders";
 const TOTAL_STEPS = 10;
@@ -80,8 +86,35 @@ export default function ManageOrdersScreen() {
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  const syncVersionRef = useRef<number>(0);
+
+  const pushTrackedToServer = async (data: TrackedOrder[]) => {
+    try {
+      const response = await fetch(`${getApiBase()}/api/sync/trackedOrders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data, deviceId: "manage_orders_sync" }),
+      });
+      const result = await response.json();
+      if (result.success) syncVersionRef.current = result.version;
+    } catch (e) {
+      console.log("Tracked orders push error:", e);
+    }
+  };
+
   const loadOrders = useCallback(async () => {
     try {
+      try {
+        const response = await fetch(`${getApiBase()}/api/sync/trackedOrders`);
+        const result = await response.json();
+        if (result.success && result.data && result.data.length > 0) {
+          syncVersionRef.current = result.version || 0;
+          const parsed = result.data.map((o: any) => ({ ...o, stepDates: o.stepDates || [] }));
+          setOrders(parsed);
+          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          return;
+        }
+      } catch {}
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored).map((o: any) => ({
@@ -89,6 +122,7 @@ export default function ManageOrdersScreen() {
           stepDates: o.stepDates || [],
         }));
         setOrders(parsed);
+        if (parsed.length > 0) pushTrackedToServer(parsed);
       }
     } catch (e) {
       console.error("Failed to load orders", e);
@@ -99,9 +133,33 @@ export default function ManageOrdersScreen() {
     loadOrders();
   }, [loadOrders]);
 
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      try {
+        const response = await fetch(`${getApiBase()}/api/sync/version`);
+        const result = await response.json();
+        if (result.success && result.versions?.trackedOrders) {
+          const serverV = result.versions.trackedOrders.version;
+          if (serverV > syncVersionRef.current) {
+            const pullRes = await fetch(`${getApiBase()}/api/sync/trackedOrders`);
+            const pullResult = await pullRes.json();
+            if (pullResult.success && pullResult.data) {
+              syncVersionRef.current = pullResult.version || 0;
+              const parsed = pullResult.data.map((o: any) => ({ ...o, stepDates: o.stepDates || [] }));
+              setOrders(parsed);
+              await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+            }
+          }
+        }
+      } catch {}
+    }, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
   const saveOrders = async (updated: TrackedOrder[]) => {
     setOrders(updated);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    pushTrackedToServer(updated);
   };
 
   const handleSave = async () => {

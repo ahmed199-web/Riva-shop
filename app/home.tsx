@@ -11,6 +11,12 @@ import {
   ScrollView,
   Modal,
 } from "react-native";
+
+const getApiBase = () => {
+  return Platform.OS === "web"
+    ? ""
+    : `https://${process.env.EXPO_PUBLIC_DOMAIN || ""}`;
+};
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -180,6 +186,24 @@ export default function HomeScreen() {
 
   const loadReserved = useCallback(async () => {
     try {
+      try {
+        const response = await fetch(`${getApiBase()}/api/sync/reservedProducts`);
+        const result = await response.json();
+        if (result.success && result.data && result.data.length > 0) {
+          const now = Date.now();
+          const DAY_360 = 360 * 24 * 60 * 60 * 1000;
+          const filtered = result.data.filter((item: any) => {
+            if (!item.date) return true;
+            const parts = item.date.split("/");
+            if (parts.length < 3) return true;
+            const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])).getTime();
+            return (now - d) < DAY_360;
+          });
+          setReservedProducts(filtered);
+          await AsyncStorage.setItem(RESERVED_KEY, JSON.stringify(filtered));
+          return;
+        }
+      } catch {}
       const stored = await AsyncStorage.getItem(RESERVED_KEY);
       if (stored) {
         const all: ReservedProduct[] = JSON.parse(stored);
