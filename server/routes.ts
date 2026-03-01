@@ -4,7 +4,7 @@ import { createHash } from "crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { db } from "./db";
-import { dataBackups, sharedData, messengerConversations, messengerMessages } from "@shared/schema";
+import { dataBackups, sharedData, messengerConversations, messengerMessages, imageStore } from "@shared/schema";
 import { eq, desc, and } from "drizzle-orm";
 
 function generateDeviceToken(deviceId: string): string {
@@ -271,6 +271,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       fs.writeFileSync(path.join(uploadsDir, safeFilename), buffer);
 
+      const ext = safeFilename.split(".").pop()?.toLowerCase() || "png";
+      const mimeMap: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp" };
+      const mimeType = mimeMap[ext] || "image/png";
+      const fullBase64 = `data:${mimeType};base64,${base64Data}`;
+
+      try {
+        const existing = await db.select().from(imageStore).where(eq(imageStore.filename, safeFilename)).limit(1);
+        if (existing.length > 0) {
+          await db.update(imageStore).set({ data: fullBase64, mimeType }).where(eq(imageStore.filename, safeFilename));
+        } else {
+          await db.insert(imageStore).values({ filename: safeFilename, data: fullBase64, mimeType });
+        }
+      } catch (dbErr) {
+        console.log("Image DB store fallback to file only:", dbErr);
+      }
+
       const imageUrl = `/api/images/${safeFilename}`;
       res.json({ success: true, imageUrl });
     } catch (error) {
@@ -279,14 +295,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/images/:filename", (req, res) => {
+  app.get("/api/images/:filename", async (req, res) => {
     const safeFilename = req.params.filename.replace(/[^a-zA-Z0-9._-]/g, "_");
     const filePath = path.join(uploadsDir, safeFilename);
+
     if (fs.existsSync(filePath)) {
-      res.sendFile(filePath);
-    } else {
-      res.status(404).json({ error: "Image not found" });
+      return res.sendFile(filePath);
     }
+
+    try {
+      const result = await db.select().from(imageStore).where(eq(imageStore.filename, safeFilename)).limit(1);
+      if (result.length > 0) {
+        const imgData = result[0].data;
+        const matches = imgData.match(/^data:(.+);base64,(.+)$/);
+        if (matches) {
+          const mime = matches[1];
+          const buffer = Buffer.from(matches[2], "base64");
+          fs.writeFileSync(filePath, buffer);
+          res.set("Content-Type", mime);
+          res.set("Cache-Control", "public, max-age=31536000");
+          return res.send(buffer);
+        }
+      }
+    } catch {}
+
+    res.status(404).json({ error: "Image not found" });
   });
 
   app.get("/api/health", (_req, res) => {

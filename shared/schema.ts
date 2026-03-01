@@ -54,6 +54,14 @@ export const messengerMessages = pgTable("messenger_messages", {
   mid: varchar("mid", { length: 255 }),
 });
 
+export const imageStore = pgTable("image_store", {
+  id: serial("id").primaryKey(),
+  filename: varchar("filename", { length: 255 }).notNull().unique(),
+  data: text("data").notNull(),
+  mimeType: varchar("mime_type", { length: 100 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
