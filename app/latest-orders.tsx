@@ -1325,9 +1325,30 @@ export default function LatestOrdersScreen() {
   };
 
   const saveOrdersAndSync = async (updated: FullOrder[]) => {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    setOrders(updated);
-    pushToServer("orders", updated);
+    let changed = false;
+    const migrated = await Promise.all(updated.map(async (order) => {
+      const prods = await Promise.all((order.products || []).map(async (p: any) => {
+        if (p.imageUri && p.imageUri.startsWith("file://")) {
+          try {
+            const sUri = await uploadImageToServer(p.imageUri);
+            if (sUri !== p.imageUri) { changed = true; return { ...p, imageUri: sUri }; }
+          } catch {}
+        }
+        return p;
+      }));
+      let scr = order.accountScreenshot;
+      if (scr && scr.startsWith("file://")) {
+        try {
+          const sUri = await uploadImageToServer(scr);
+          if (sUri !== scr) { changed = true; scr = sUri; }
+        } catch {}
+      }
+      return { ...order, products: prods, accountScreenshot: scr };
+    }));
+    const final = changed ? migrated : updated;
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(final));
+    setOrders(final);
+    pushToServer("orders", final);
   };
 
   const saveSalesAndSync = async (updated: any[]) => {
