@@ -1237,6 +1237,46 @@ export default function LatestOrdersScreen() {
     return () => clearInterval(interval);
   }, [currentUser, isOnline, checkAndPullUpdates]);
 
+  useEffect(() => {
+    if (!currentUser || !isOnline) return;
+    const migrateLocalImages = async () => {
+      try {
+        let changed = false;
+        const updatedOrders = await Promise.all(orders.map(async (order) => {
+          const updatedProducts = await Promise.all((order.products || []).map(async (p: any) => {
+            if (p.imageUri && p.imageUri.startsWith("file://")) {
+              try {
+                const serverUri = await uploadImageToServer(p.imageUri);
+                if (serverUri !== p.imageUri) {
+                  changed = true;
+                  return { ...p, imageUri: serverUri };
+                }
+              } catch {}
+            }
+            return p;
+          }));
+          let updatedScreenshot = order.accountScreenshot;
+          if (updatedScreenshot && updatedScreenshot.startsWith("file://")) {
+            try {
+              const serverUri = await uploadImageToServer(updatedScreenshot);
+              if (serverUri !== updatedScreenshot) {
+                changed = true;
+                updatedScreenshot = serverUri;
+              }
+            } catch {}
+          }
+          return { ...order, products: updatedProducts, accountScreenshot: updatedScreenshot };
+        }));
+        if (changed) {
+          await saveOrdersAndSync(updatedOrders);
+        }
+      } catch (e) {
+        console.log("Image migration error:", e);
+      }
+    };
+    migrateLocalImages();
+  }, [currentUser, isOnline, orders.length]);
+
   const handleQuickSync = async () => {
     if (isSyncing) return;
     haptic();
