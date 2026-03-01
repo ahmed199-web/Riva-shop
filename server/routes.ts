@@ -295,6 +295,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const VERIFY_TOKEN = "riva_webhook_verify_2024";
 
+  const PAGE_NAMES: Record<string, string> = {};
+
+  function getPageToken(pageId?: string): string | null {
+    const tokensStr = process.env.META_PAGE_TOKENS;
+    if (tokensStr) {
+      try {
+        const tokens = JSON.parse(tokensStr);
+        const allTokens = Object.values(tokens) as string[];
+        if (allTokens.length > 0) return allTokens[0];
+      } catch {}
+    }
+    return process.env.META_PAGE_ACCESS_TOKEN || null;
+  }
+
+  function getAllPageTokens(): { name: string; token: string }[] {
+    const tokensStr = process.env.META_PAGE_TOKENS;
+    if (tokensStr) {
+      try {
+        const tokens = JSON.parse(tokensStr);
+        return Object.entries(tokens).map(([name, token]) => ({ name, token: token as string }));
+      } catch {}
+    }
+    const single = process.env.META_PAGE_ACCESS_TOKEN;
+    if (single) return [{ name: "default", token: single }];
+    return [];
+  }
+
   app.get("/api/webhook/messenger", (req, res) => {
     const mode = req.query["hub.mode"];
     const token = req.query["hub.verify_token"];
@@ -317,12 +344,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const platform = body.object === "instagram" ? "instagram" : "messenger";
 
       for (const entry of body.entry || []) {
+        const entryPageId = entry.id;
         for (const event of entry.messaging || []) {
           const senderId = event.sender?.id;
           if (!senderId) continue;
 
-          const pageId = event.recipient?.id;
+          const pageId = event.recipient?.id || entryPageId;
           const isFromPage = senderId === pageId;
+          const actualSenderId = isFromPage ? event.recipient?.id : senderId;
+
+          if (isFromPage) continue;
 
           let messageText = event.message?.text || null;
           let attachmentUrl = null;
@@ -338,22 +369,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           let conv = await db.select().from(messengerConversations)
             .where(and(
-              eq(messengerConversations.senderId, senderId),
-              eq(messengerConversations.platform, platform)
+              eq(messengerConversations.senderId, actualSenderId),
+              eq(messengerConversations.platform, platform),
+              eq(messengerConversations.pageId, pageId)
             ))
             .limit(1);
 
           let convId: number;
 
           if (conv.length === 0) {
-            let senderName = senderId;
+            let senderName = actualSenderId;
             let profilePic = null;
 
-            const PAGE_TOKEN = process.env.META_PAGE_ACCESS_TOKEN;
-            if (PAGE_TOKEN && !isFromPage) {
+            const pageToken = getPageToken(pageId);
+            if (pageToken) {
               try {
                 const profileRes = await fetch(
-                  `https://graph.facebook.com/${senderId}?fields=name,profile_pic&access_token=${PAGE_TOKEN}`
+                  `https://graph.facebook.com/${actualSenderId}?fields=name,profile_pic&access_token=${pageToken}`
                 );
                 const profile = await profileRes.json() as any;
                 if (profile.name) senderName = profile.name;
@@ -361,13 +393,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
               } catch {}
             }
 
+            let pageName = PAGE_NAMES[pageId] || null;
+            if (!pageName && pageToken) {
+              try {
+                const pageRes = await fetch(
+                  `https://graph.facebook.com/${pageId}?fields=name&access_token=${pageToken}`
+                );
+                const pageInfo = await pageRes.json() as any;
+                if (pageInfo.name) {
+                  pageName = pageInfo.name;
+                  PAGE_NAMES[pageId] = pageName;
+                }
+              } catch {}
+            }
+
             const inserted = await db.insert(messengerConversations).values({
-              senderId,
+              senderId: actualSenderId,
               senderName,
               senderProfilePic: profilePic,
               platform,
+              pageId,
+              pageName,
               lastMessage: messageText || `[${attachmentType}]`,
-              unreadCount: isFromPage ? 0 : 1,
+              unreadCount: 1,
             }).returning({ id: messengerConversations.id });
             convId = inserted[0].id;
           } else {
@@ -376,18 +424,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
               .set({
                 lastMessage: messageText || `[${attachmentType}]`,
                 lastMessageAt: new Date(),
-                unreadCount: isFromPage ? conv[0].unreadCount : (conv[0].unreadCount || 0) + 1,
+                unreadCount: (conv[0].unreadCount || 0) + 1,
               })
               .where(eq(messengerConversations.id, convId));
           }
 
           await db.insert(messengerMessages).values({
             conversationId: convId,
-            senderId,
+            senderId: actualSenderId,
             messageText,
             attachmentUrl,
             attachmentType,
-            isFromPage: isFromPage ? 1 : 0,
+            isFromPage: 0,
             mid: event.message?.mid || null,
           });
         }
@@ -444,17 +492,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Conversation not found" });
       }
 
-      const PAGE_TOKEN = process.env.META_PAGE_ACCESS_TOKEN;
-      if (!PAGE_TOKEN) {
+      const pageToken = getPageToken(conv[0].pageId || undefined);
+      if (!pageToken) {
         return res.status(500).json({ error: "Page access token not configured" });
       }
 
-      const platform = conv[0].platform;
       const recipientId = conv[0].senderId;
 
-      const apiUrl = platform === "instagram"
-        ? `https://graph.facebook.com/v21.0/me/messages?access_token=${PAGE_TOKEN}`
-        : `https://graph.facebook.com/v21.0/me/messages?access_token=${PAGE_TOKEN}`;
+      const apiUrl = `https://graph.facebook.com/v21.0/me/messages?access_token=${pageToken}`;
 
       const sendRes = await fetch(apiUrl, {
         method: "POST",

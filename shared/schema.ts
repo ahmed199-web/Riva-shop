@@ -34,6 +34,8 @@ export const messengerConversations = pgTable("messenger_conversations", {
   senderName: varchar("sender_name", { length: 255 }),
   senderProfilePic: text("sender_profile_pic"),
   platform: varchar("platform", { length: 20 }).notNull().default("messenger"),
+  pageId: varchar("page_id", { length: 255 }),
+  pageName: varchar("page_name", { length: 255 }),
   lastMessage: text("last_message"),
   lastMessageAt: timestamp("last_message_at").defaultNow(),
   unreadCount: bigint("unread_count", { mode: "number" }).notNull().default(0),
