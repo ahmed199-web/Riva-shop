@@ -807,8 +807,7 @@ export default function LatestOrdersScreen() {
         const updatedStaff = staffMembers.map(s =>
           s.id === found.id ? { ...s, password: hashedPwd } : s
         );
-        setStaffMembers(updatedStaff);
-        await AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updatedStaff));
+        await saveStaffAndSync(updatedStaff);
       }
       setCurrentUser(found);
       await AsyncStorage.setItem(LOGGED_IN_KEY, found.id);

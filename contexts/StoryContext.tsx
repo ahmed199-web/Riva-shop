@@ -174,6 +174,7 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
         s.id === id ? { ...s, views: (s.views ?? 0) + 1 } : s
       );
       AsyncStorage.setItem(STORIES_KEY, JSON.stringify(updated));
+      pushStoriesToServer(updated);
       return updated;
     });
   }, []);
