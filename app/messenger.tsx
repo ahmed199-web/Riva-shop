@@ -11,6 +11,7 @@ import {
   Alert,
   Dimensions,
   RefreshControl,
+  Linking,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -330,6 +331,22 @@ export default function MessengerScreen() {
     );
   };
 
+  const IG_ACCOUNTS = [
+    { name: isRTL ? "اكسسوارات" : "Accessories", username: "riva.accessories.shop", color: "#00BCD4" },
+    { name: isRTL ? "ملابس نسائية" : "Women Clothes", username: "riva.women.shop", color: "#4CAF50" },
+    { name: isRTL ? "حجابات" : "Hijab", username: "riva.veil.shop", color: "#E91E63" },
+  ];
+
+  const WA_NUMBER = "9647783371599";
+
+  const openInstagramDM = (username: string) => {
+    Linking.openURL(`https://ig.me/m/${username}`);
+  };
+
+  const openWhatsApp = () => {
+    Linking.openURL(`https://wa.me/${WA_NUMBER}`);
+  };
+
   const uniquePages = Object.entries(pageNames);
 
   if (selectedConv) {
@@ -474,6 +491,37 @@ export default function MessengerScreen() {
         </View>
       </LinearGradient>
 
+      <View style={[styles.quickLinksSection, { borderBottomColor: colors.border }]}>
+        <Text style={[styles.quickLinksTitle, { color: colors.textSecondary }]}>
+          {isRTL ? "روابط سريعة" : "Quick Links"}
+        </Text>
+        <View style={[styles.quickLinksRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+          {IG_ACCOUNTS.map((ig) => (
+            <Pressable
+              key={ig.username}
+              onPress={() => openInstagramDM(ig.username)}
+              style={({ pressed }) => [
+                styles.quickLinkBtn,
+                { backgroundColor: pressed ? "#E1306C20" : colors.card, borderColor: colors.border },
+              ]}
+            >
+              <Ionicons name="logo-instagram" size={18} color="#E1306C" />
+              <Text style={[styles.quickLinkText, { color: colors.text }]} numberOfLines={1}>{ig.name}</Text>
+            </Pressable>
+          ))}
+          <Pressable
+            onPress={openWhatsApp}
+            style={({ pressed }) => [
+              styles.quickLinkBtn,
+              { backgroundColor: pressed ? "#25D36620" : colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
+            <Text style={[styles.quickLinkText, { color: colors.text }]} numberOfLines={1}>WhatsApp</Text>
+          </Pressable>
+        </View>
+      </View>
+
       {loading ? (
         <View style={styles.centerLoader}>
           <ActivityIndicator size="large" color={colors.primary} />
@@ -543,4 +591,9 @@ const styles = StyleSheet.create({
   inputBar: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 16, paddingTop: 8, borderTopWidth: 1 },
   textInput: { flex: 1, borderRadius: 20, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 10, fontFamily: "Poppins_400Regular", fontSize: 14, maxHeight: 100 },
   sendBtn: { width: 42, height: 42, borderRadius: 21, justifyContent: "center", alignItems: "center" },
+  quickLinksSection: { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
+  quickLinksTitle: { fontFamily: "Poppins_500Medium", fontSize: 11, marginBottom: 6 },
+  quickLinksRow: { flexWrap: "wrap", gap: 8 },
+  quickLinkBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
+  quickLinkText: { fontFamily: "Poppins_500Medium", fontSize: 11 },
 });
