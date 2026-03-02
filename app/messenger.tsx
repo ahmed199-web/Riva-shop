@@ -108,6 +108,7 @@ export default function MessengerScreen() {
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedPage, setSelectedPage] = useState<string>("all");
+  const [selectedPlatform, setSelectedPlatform] = useState<string>("all");
   const [pageNames, setPageNames] = useState<Record<string, string>>({});
   const flatListRef = useRef<FlatList>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -144,12 +145,15 @@ export default function MessengerScreen() {
   }, [fetchConversations]);
 
   useEffect(() => {
-    if (selectedPage === "all") {
-      setFilteredConvs(conversations);
-    } else {
-      setFilteredConvs(conversations.filter(c => c.pageId === selectedPage));
+    let filtered = conversations;
+    if (selectedPage !== "all") {
+      filtered = filtered.filter(c => c.pageId === selectedPage);
     }
-  }, [conversations, selectedPage]);
+    if (selectedPlatform !== "all") {
+      filtered = filtered.filter(c => c.platform === selectedPlatform);
+    }
+    setFilteredConvs(filtered);
+  }, [conversations, selectedPage, selectedPlatform]);
 
   const openConversation = async (conv: Conversation) => {
     setSelectedConv(conv);
@@ -282,6 +286,11 @@ export default function MessengerScreen() {
               )}
             </View>
             <View style={[styles.pageTagRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+              <Ionicons
+                name={item.platform === "instagram" ? "logo-instagram" : "chatbubble-ellipses"}
+                size={11}
+                color={item.platform === "instagram" ? "#E1306C" : "#0084FF"}
+              />
               <MaterialCommunityIcons name={getPageIcon(item.pageName) as any} size={11} color={pageColor} />
               <Text style={[styles.pageTag, { color: pageColor }]}>{item.pageName}</Text>
             </View>
@@ -421,28 +430,44 @@ export default function MessengerScreen() {
 
         <View style={styles.filterRow}>
           <Pressable
-            onPress={() => setSelectedPage("all")}
-            style={[
-              styles.filterChip,
-              selectedPage === "all" && styles.filterChipActive,
-            ]}
+            onPress={() => setSelectedPlatform("all")}
+            style={[styles.filterChip, selectedPlatform === "all" && styles.filterChipActive]}
           >
-            <Text style={[styles.filterChipText, selectedPage === "all" && styles.filterChipTextActive]}>
+            <Text style={[styles.filterChipText, selectedPlatform === "all" && styles.filterChipTextActive]}>
               {t("allPages", language)}
             </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setSelectedPlatform("messenger")}
+            style={[styles.filterChip, selectedPlatform === "messenger" && { backgroundColor: "rgba(0,132,255,0.3)" }]}
+          >
+            <Ionicons name="chatbubble-ellipses" size={13} color={selectedPlatform === "messenger" ? "#FFF" : "rgba(255,255,255,0.7)"} />
+            <Text style={[styles.filterChipText, selectedPlatform === "messenger" && styles.filterChipTextActive]}>Messenger</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setSelectedPlatform("instagram")}
+            style={[styles.filterChip, selectedPlatform === "instagram" && { backgroundColor: "rgba(225,48,108,0.3)" }]}
+          >
+            <Ionicons name="logo-instagram" size={13} color={selectedPlatform === "instagram" ? "#FFF" : "rgba(255,255,255,0.7)"} />
+            <Text style={[styles.filterChipText, selectedPlatform === "instagram" && styles.filterChipTextActive]}>Instagram</Text>
+          </Pressable>
+        </View>
+        <View style={[styles.filterRow, { marginTop: 6 }]}>
+          <Pressable
+            onPress={() => setSelectedPage("all")}
+            style={[styles.filterChip, selectedPage === "all" && styles.filterChipActive]}
+          >
+            <Ionicons name="grid-outline" size={12} color={selectedPage === "all" ? "#FFF" : "rgba(255,255,255,0.7)"} />
           </Pressable>
           {uniquePages.map(([pageId, name]) => (
             <Pressable
               key={pageId}
               onPress={() => setSelectedPage(pageId)}
-              style={[
-                styles.filterChip,
-                selectedPage === pageId && styles.filterChipActive,
-              ]}
+              style={[styles.filterChip, selectedPage === pageId && styles.filterChipActive]}
             >
               <MaterialCommunityIcons name={getPageIcon(name) as any} size={13} color={selectedPage === pageId ? "#FFF" : "rgba(255,255,255,0.7)"} />
               <Text style={[styles.filterChipText, selectedPage === pageId && styles.filterChipTextActive]} numberOfLines={1}>
-                {name.replace(/ريفا\s*-?\s*/, "").replace(/Riva\s*-?\s*/i, "")}
+                {name.replace(/ريفا\s*-?\s*/, "").replace(/Riva\s*-?\s*/i, "").replace(/صفحة\s*/, "").trim().slice(0, 12)}
               </Text>
             </Pressable>
           ))}

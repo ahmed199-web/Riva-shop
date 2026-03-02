@@ -560,18 +560,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ success: true, conversations: [] });
       }
       const tokens = JSON.parse(tokensStr);
+      const igAccounts = process.env.META_IG_ACCOUNTS ? JSON.parse(process.env.META_IG_ACCOUNTS) : {};
       
-      for (const [pageId, token] of Object.entries(tokens)) {
+      const fetchPromises = Object.entries(tokens).map(async ([pageId, token]) => {
+        const results: any[] = [];
+        const pageName = PAGE_NAMES[pageId] || pageId;
+        
         try {
-          const pageName = PAGE_NAMES[pageId] || pageId;
           const convsRes = await fetch(
-            `https://graph.facebook.com/${pageId}/conversations?fields=id,snippet,updated_time,participants,unread_count,message_count&limit=15&access_token=${token}`
+            `https://graph.facebook.com/${pageId}/conversations?fields=id,snippet,updated_time,participants,unread_count,message_count&limit=15&access_token=${token}`,
+            { signal: AbortSignal.timeout(8000) }
           );
           const convsData = await convsRes.json() as any;
           if (convsData.data) {
             for (const conv of convsData.data) {
               const participant = conv.participants?.data?.find((p: any) => p.id !== pageId);
-              allConversations.push({
+              results.push({
                 id: conv.id,
                 pageId,
                 pageName,
@@ -585,9 +589,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
               });
             }
           }
-        } catch (e) {
-          console.log(`Failed to fetch conversations for page ${pageId}:`, e);
+        } catch (e: any) {
+          console.log(`Messenger fetch failed for ${pageId}:`, e.message || e);
         }
+
+        if (igAccounts[pageId]) {
+          try {
+            const igRes = await fetch(
+              `https://graph.facebook.com/${pageId}/conversations?platform=instagram&fields=id,snippet,updated_time,participants,unread_count,message_count&limit=15&access_token=${token}`,
+              { signal: AbortSignal.timeout(10000) }
+            );
+            const igData = await igRes.json() as any;
+            if (igData.data) {
+              for (const conv of igData.data) {
+                const participant = conv.participants?.data?.find((p: any) => p.id !== pageId && p.id !== igAccounts[pageId]);
+                results.push({
+                  id: conv.id,
+                  pageId,
+                  pageName,
+                  senderName: participant?.name || participant?.username || "Instagram User",
+                  senderId: participant?.id || "",
+                  snippet: conv.snippet || "",
+                  updatedTime: conv.updated_time,
+                  unreadCount: conv.unread_count || 0,
+                  messageCount: conv.message_count || 0,
+                  platform: "instagram",
+                });
+              }
+            }
+          } catch (e: any) {
+            console.log(`Instagram fetch failed for ${pageId}:`, e.message || e);
+          }
+        }
+        
+        return results;
+      });
+
+      const allResults = await Promise.all(fetchPromises);
+      for (const results of allResults) {
+        allConversations.push(...results);
       }
 
       allConversations.sort((a, b) => new Date(b.updatedTime).getTime() - new Date(a.updatedTime).getTime());

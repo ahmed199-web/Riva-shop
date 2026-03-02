@@ -100,3 +100,16 @@ Preferred communication style: Simple, everyday language.
 - `REPLIT_DEV_DOMAIN` — Replit development domain (auto-set by Replit)
 - `REPLIT_DOMAINS` — Comma-separated list of Replit domains for CORS
 - `REPLIT_INTERNAL_APP_DOMAIN` — Replit deployment domain
+- `META_PAGE_TOKENS` — JSON object mapping Facebook Page IDs to their long-lived access tokens
+- `META_USER_TOKEN` — Long-lived Meta user token (never expires) with full permissions
+- `META_IG_ACCOUNTS` — JSON object mapping Page IDs to their connected Instagram Business Account IDs
+- `META_APP_SECRET` — Meta App Secret for token exchange
+
+### Messenger Inbox
+- **Endpoint**: `GET /api/messenger/conversations` — Fetches conversations from all 6 Riva Facebook pages + Instagram (when approved)
+- **Messages**: `GET /api/messenger/messages/:convId?pageId=X` — Fetches messages for a specific conversation
+- **Send**: `POST /api/messenger/send` — Sends reply via `{recipientId, pageId, messageText}`
+- **Instagram**: Code ready, awaiting Meta App Review approval for `instagram_manage_messages` permission
+- **WhatsApp**: Code ready, awaiting WhatsApp Business Account connection in developers.facebook.com
+- **Page IDs**: hijab=571774829363096, shoes=663584456837762, lingerie=604408832763962, makeup=563474780172553, accessories=598004980067194, women_clothes=445234366221894
+- **Instagram Account IDs**: hijab=17841474438857223, accessories=17841469018282801, women_clothes=17841444260114758
