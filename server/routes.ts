@@ -369,7 +369,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const PAGE_NAMES: Record<string, string> = {};
 
+  const pageIdToToken: Record<string, string> = {};
+
+  async function initPageTokenMapping() {
+    const tokensStr = process.env.META_PAGE_TOKENS;
+    if (!tokensStr) return;
+    try {
+      const tokens = JSON.parse(tokensStr);
+      for (const [name, token] of Object.entries(tokens)) {
+        try {
+          const res = await fetch(`https://graph.facebook.com/me?fields=id,name&access_token=${token}`);
+          const data = await res.json() as any;
+          if (data.id) {
+            pageIdToToken[data.id] = token as string;
+            PAGE_NAMES[data.id] = data.name || name;
+            console.log(`Mapped page: ${data.name || name} (${data.id})`);
+          }
+        } catch (e) {
+          console.log(`Failed to map token for ${name}:`, e);
+        }
+      }
+    } catch {}
+  }
+
+  initPageTokenMapping();
+
   function getPageToken(pageId?: string): string | null {
+    if (pageId && pageIdToToken[pageId]) {
+      return pageIdToToken[pageId];
+    }
     const tokensStr = process.env.META_PAGE_TOKENS;
     if (tokensStr) {
       try {
@@ -409,7 +437,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/webhook/messenger", async (req, res) => {
     try {
       const body = req.body;
+      console.log("Webhook POST received:", JSON.stringify(body).substring(0, 500));
+      
       if (body.object !== "page" && body.object !== "instagram") {
+        console.log("Webhook: Not a page/instagram object:", body.object);
         return res.sendStatus(404);
       }
 
@@ -417,6 +448,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       for (const entry of body.entry || []) {
         const entryPageId = entry.id;
+        console.log("Processing entry from page:", entryPageId, "events:", (entry.messaging || []).length);
         for (const event of entry.messaging || []) {
           const senderId = event.sender?.id;
           if (!senderId) continue;
