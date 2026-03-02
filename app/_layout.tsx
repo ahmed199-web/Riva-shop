@@ -43,6 +43,7 @@ function RootLayoutNav() {
       <Stack.Screen name="contact" options={{ headerShown: false }} />
       <Stack.Screen name="manage-orders" options={{ headerShown: false }} />
       <Stack.Screen name="size-guide" options={{ headerShown: false }} />
+      <Stack.Screen name="messenger" options={{ headerShown: false }} />
     </Stack>
   );
 }

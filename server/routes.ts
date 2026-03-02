@@ -554,9 +554,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/messenger/conversations", async (_req, res) => {
     try {
-      const convs = await db.select().from(messengerConversations)
-        .orderBy(desc(messengerConversations.lastMessageAt));
-      res.json({ success: true, conversations: convs });
+      const allConversations: any[] = [];
+      const tokensStr = process.env.META_PAGE_TOKENS;
+      if (!tokensStr) {
+        return res.json({ success: true, conversations: [] });
+      }
+      const tokens = JSON.parse(tokensStr);
+      
+      for (const [pageId, token] of Object.entries(tokens)) {
+        try {
+          const pageName = PAGE_NAMES[pageId] || pageId;
+          const convsRes = await fetch(
+            `https://graph.facebook.com/${pageId}/conversations?fields=id,snippet,updated_time,participants,unread_count,message_count&limit=15&access_token=${token}`
+          );
+          const convsData = await convsRes.json() as any;
+          if (convsData.data) {
+            for (const conv of convsData.data) {
+              const participant = conv.participants?.data?.find((p: any) => p.id !== pageId);
+              allConversations.push({
+                id: conv.id,
+                pageId,
+                pageName,
+                senderName: participant?.name || "Unknown",
+                senderId: participant?.id || "",
+                snippet: conv.snippet || "",
+                updatedTime: conv.updated_time,
+                unreadCount: conv.unread_count || 0,
+                messageCount: conv.message_count || 0,
+                platform: "messenger",
+              });
+            }
+          }
+        } catch (e) {
+          console.log(`Failed to fetch conversations for page ${pageId}:`, e);
+        }
+      }
+
+      allConversations.sort((a, b) => new Date(b.updatedTime).getTime() - new Date(a.updatedTime).getTime());
+      res.json({ success: true, conversations: allConversations });
     } catch (error) {
       console.error("Get conversations error:", error);
       res.status(500).json({ error: "Failed to get conversations" });
@@ -565,16 +600,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/messenger/messages/:conversationId", async (req, res) => {
     try {
-      const convId = parseInt(req.params.conversationId);
-      const msgs = await db.select().from(messengerMessages)
-        .where(eq(messengerMessages.conversationId, convId))
-        .orderBy(messengerMessages.timestamp);
+      const convId = req.params.conversationId;
+      const pageId = req.query.pageId as string;
 
-      await db.update(messengerConversations)
-        .set({ unreadCount: 0 })
-        .where(eq(messengerConversations.id, convId));
+      if (!pageId) {
+        return res.status(400).json({ error: "pageId query parameter required" });
+      }
 
-      res.json({ success: true, messages: msgs });
+      const tokensStr = process.env.META_PAGE_TOKENS;
+      if (!tokensStr) {
+        return res.json({ success: true, messages: [] });
+      }
+      const tokens = JSON.parse(tokensStr);
+      const token = tokens[pageId];
+      if (!token) {
+        return res.status(400).json({ error: "No token for this page" });
+      }
+
+      const msgsRes = await fetch(
+        `https://graph.facebook.com/${convId}/messages?fields=id,message,from,to,created_time,attachments&limit=50&access_token=${token}`
+      );
+      const msgsData = await msgsRes.json() as any;
+
+      const messages = (msgsData.data || []).map((msg: any) => ({
+        id: msg.id,
+        text: msg.message || "",
+        senderId: msg.from?.id || "",
+        senderName: msg.from?.name || "",
+        isFromPage: msg.from?.id === pageId,
+        timestamp: msg.created_time,
+        attachments: msg.attachments?.data || [],
+      })).reverse();
+
+      res.json({ success: true, messages });
     } catch (error) {
       console.error("Get messages error:", error);
       res.status(500).json({ error: "Failed to get messages" });
@@ -583,27 +641,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/messenger/send", async (req, res) => {
     try {
-      const { conversationId, messageText } = req.body;
-      if (!conversationId || !messageText) {
-        return res.status(400).json({ error: "conversationId and messageText required" });
+      const { recipientId, pageId, messageText } = req.body;
+      if (!recipientId || !pageId || !messageText) {
+        return res.status(400).json({ error: "recipientId, pageId, and messageText required" });
       }
 
-      const conv = await db.select().from(messengerConversations)
-        .where(eq(messengerConversations.id, conversationId))
-        .limit(1);
-
-      if (conv.length === 0) {
-        return res.status(404).json({ error: "Conversation not found" });
+      const tokensStr = process.env.META_PAGE_TOKENS;
+      if (!tokensStr) {
+        return res.status(500).json({ error: "Page tokens not configured" });
+      }
+      const tokens = JSON.parse(tokensStr);
+      const token = tokens[pageId];
+      if (!token) {
+        return res.status(500).json({ error: "No token for this page" });
       }
 
-      const pageToken = getPageToken(conv[0].pageId || undefined);
-      if (!pageToken) {
-        return res.status(500).json({ error: "Page access token not configured" });
-      }
-
-      const recipientId = conv[0].senderId;
-
-      const apiUrl = `https://graph.facebook.com/v21.0/me/messages?access_token=${pageToken}`;
+      const apiUrl = `https://graph.facebook.com/v21.0/me/messages?access_token=${token}`;
 
       const sendRes = await fetch(apiUrl, {
         method: "POST",
@@ -620,21 +673,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error("Meta send error:", sendResult.error);
         return res.status(400).json({ error: sendResult.error.message });
       }
-
-      await db.insert(messengerMessages).values({
-        conversationId,
-        senderId: "page",
-        messageText,
-        isFromPage: 1,
-        mid: sendResult.message_id || null,
-      });
-
-      await db.update(messengerConversations)
-        .set({
-          lastMessage: messageText,
-          lastMessageAt: new Date(),
-        })
-        .where(eq(messengerConversations.id, conversationId));
 
       res.json({ success: true, messageId: sendResult.message_id });
     } catch (error) {

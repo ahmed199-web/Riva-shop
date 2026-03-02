@@ -276,6 +276,14 @@ export default function HomeScreen() {
       bg: menuBgContact,
     },
     {
+      icon: <MaterialCommunityIcons name="facebook-messenger" size={26} color="#D4A0E8" />,
+      label: t("messengerInbox", language),
+      subtitle: t("messengerSubtitle", language),
+      route: "/messenger" as const,
+      bg: menuBgContact,
+      overlayDarker: true,
+    },
+    {
       icon: <Ionicons name="people-outline" size={26} color="#D4A0E8" />,
       label: t("latestOrders", language),
       subtitle: t("latestSubtitle", language),

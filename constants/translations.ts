@@ -236,6 +236,21 @@ const translations = {
   offlineMode: { ar: "بدون اتصال", en: "Offline" },
   onlineMode: { ar: "متصل", en: "Online" },
   noInternet: { ar: "لا يوجد اتصال بالانترنت", en: "No internet connection" },
+  messengerInbox: { ar: "صندوق الرسائل", en: "Inbox" },
+  messengerSubtitle: { ar: "رسائل فيسبوك وإنستغرام", en: "Facebook & Instagram messages" },
+  allPages: { ar: "كل الصفحات", en: "All Pages" },
+  noConversations: { ar: "لا توجد محادثات", en: "No conversations" },
+  typeMessage: { ar: "اكتب رسالة...", en: "Type a message..." },
+  sendMessage: { ar: "إرسال", en: "Send" },
+  loadingConversations: { ar: "جاري تحميل المحادثات...", en: "Loading conversations..." },
+  loadingMessages: { ar: "جاري تحميل الرسائل...", en: "Loading messages..." },
+  messageSent: { ar: "تم الإرسال", en: "Sent" },
+  messageFailed: { ar: "فشل الإرسال", en: "Failed to send" },
+  unread: { ar: "غير مقروءة", en: "unread" },
+  justNow: { ar: "الآن", en: "Just now" },
+  minutesAgo: { ar: "دقائق", en: "min ago" },
+  hoursAgo: { ar: "ساعات", en: "hrs ago" },
+  yesterday: { ar: "أمس", en: "Yesterday" },
 };
 
 export function t(key: keyof typeof translations, lang: Language): string {
