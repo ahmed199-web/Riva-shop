@@ -14,6 +14,7 @@ import {
   Alert,
   Share,
   Linking,
+  ActivityIndicator,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -695,6 +696,17 @@ export default function LatestOrdersScreen() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
 
+  const [inboxModalVisible, setInboxModalVisible] = useState(false);
+  const [inboxConversations, setInboxConversations] = useState<any[]>([]);
+  const [inboxLoading, setInboxLoading] = useState(false);
+  const [inboxSelectedPage, setInboxSelectedPage] = useState<string | null>(null);
+  const [inboxSelectedConv, setInboxSelectedConv] = useState<any | null>(null);
+  const [inboxMessages, setInboxMessages] = useState<any[]>([]);
+  const [inboxMsgLoading, setInboxMsgLoading] = useState(false);
+  const [inboxReplyText, setInboxReplyText] = useState("");
+  const [inboxSending, setInboxSending] = useState(false);
+  const [inboxTotalUnread, setInboxTotalUnread] = useState(0);
+
   const filteredOrders = orders.filter(o => {
     const q = searchQuery.toLowerCase();
     return !q || o.customerName.toLowerCase().includes(q) || o.customerProvince.toLowerCase().includes(q) || o.customerArea.toLowerCase().includes(q) || o.customerPhone1.includes(q) || String(o.orderNumber).includes(q);
@@ -882,6 +894,114 @@ export default function LatestOrdersScreen() {
       ? ""
       : `https://${process.env.EXPO_PUBLIC_DOMAIN || ""}`;
   };
+
+  const INBOX_PAGE_MAP: { [key: string]: { nameAr: string; nameEn: string; icon: string; color: string } } = {
+    "571774829363096": { nameAr: "حجابات وقبعات", nameEn: "Hijab & Hats", icon: "head-outline", color: "#E91E63" },
+    "663584456837762": { nameAr: "أحذية", nameEn: "Shoes", icon: "shoe-heel", color: "#FF9800" },
+    "604408832763962": { nameAr: "لانجري", nameEn: "Lingerie", icon: "hanger", color: "#9C27B0" },
+    "563474780172553": { nameAr: "مكياج وتجميل", nameEn: "Makeup", icon: "lipstick", color: "#F44336" },
+    "598004980067194": { nameAr: "اكسسوارات", nameEn: "Accessories", icon: "diamond-stone", color: "#00BCD4" },
+    "445234366221894": { nameAr: "ملابس نسائية", nameEn: "Women Clothes", icon: "tshirt-crew-outline", color: "#4CAF50" },
+  };
+
+  const fetchInboxConversations = useCallback(async () => {
+    try {
+      setInboxLoading(true);
+      const res = await fetch(`${getApiBase()}/api/messenger/conversations`);
+      const data = await res.json();
+      if (data.success && data.conversations) {
+        setInboxConversations(data.conversations);
+        const total = data.conversations.reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
+        setInboxTotalUnread(total);
+      }
+    } catch (e) {
+      console.log("Inbox fetch error:", e);
+    } finally {
+      setInboxLoading(false);
+    }
+  }, []);
+
+  const fetchInboxMessages = useCallback(async (convId: string, pageId: string) => {
+    try {
+      setInboxMsgLoading(true);
+      const res = await fetch(`${getApiBase()}/api/messenger/messages/${convId}?pageId=${pageId}`);
+      const data = await res.json();
+      if (data.success && data.messages) {
+        setInboxMessages(data.messages);
+      }
+    } catch (e) {
+      console.log("Inbox messages error:", e);
+    } finally {
+      setInboxMsgLoading(false);
+    }
+  }, []);
+
+  const sendInboxReply = useCallback(async () => {
+    if (!inboxReplyText.trim() || !inboxSelectedConv) return;
+    setInboxSending(true);
+    try {
+      const res = await fetch(`${getApiBase()}/api/messenger/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipientId: inboxSelectedConv.senderId,
+          pageId: inboxSelectedConv.pageId,
+          messageText: inboxReplyText.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setInboxReplyText("");
+        fetchInboxMessages(inboxSelectedConv.id, inboxSelectedConv.pageId);
+      }
+    } catch (e) {
+      console.log("Send reply error:", e);
+    } finally {
+      setInboxSending(false);
+    }
+  }, [inboxReplyText, inboxSelectedConv]);
+
+  const getInboxPageUnread = useCallback((pageId: string) => {
+    return inboxConversations
+      .filter(c => c.pageId === pageId)
+      .reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+  }, [inboxConversations]);
+
+  const getInboxPageConvs = useCallback((pageId: string) => {
+    return inboxConversations
+      .filter(c => c.pageId === pageId)
+      .sort((a, b) => new Date(b.updatedTime).getTime() - new Date(a.updatedTime).getTime());
+  }, [inboxConversations]);
+
+  const formatInboxTime = (dateStr: string) => {
+    const now = new Date();
+    const date = new Date(dateStr);
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+    if (diffMins < 1) return isAr ? "الآن" : "Now";
+    if (diffMins < 60) return `${diffMins} ${isAr ? "د" : "m"}`;
+    if (diffHours < 24) return `${diffHours} ${isAr ? "س" : "h"}`;
+    if (diffDays === 1) return isAr ? "أمس" : "Yesterday";
+    return `${diffDays} ${isAr ? "ي" : "d"}`;
+  };
+
+  useEffect(() => {
+    if (inboxModalVisible) {
+      fetchInboxConversations();
+      const interval = setInterval(fetchInboxConversations, 20000);
+      return () => clearInterval(interval);
+    }
+  }, [inboxModalVisible]);
+
+  useEffect(() => {
+    if (currentUser) {
+      fetchInboxConversations();
+      const bgInterval = setInterval(fetchInboxConversations, 60000);
+      return () => clearInterval(bgInterval);
+    }
+  }, [currentUser]);
 
   const getDeviceToken = async (deviceId: string): Promise<string> => {
     let token = await AsyncStorage.getItem("riva_device_token");
@@ -2499,6 +2619,45 @@ export default function LatestOrdersScreen() {
                 </Text>
               </View>
               <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
+            </Pressable>
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(700).springify()}>
+            <Pressable
+              onPress={() => {
+                haptic();
+                setInboxSelectedPage(null);
+                setInboxSelectedConv(null);
+                setInboxModalVisible(true);
+              }}
+              style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
+            >
+              <View style={[styles.dashboardCardIcon, { backgroundColor: "#1877F2" + "25" }]}>
+                <View>
+                  <MaterialCommunityIcons name="message-text-outline" size={28} color="#1877F2" />
+                  {inboxTotalUnread > 0 && (
+                    <View style={styles.inboxBadge}>
+                      <Text style={styles.inboxBadgeText}>{inboxTotalUnread > 99 ? "99+" : inboxTotalUnread}</Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+              <View style={[styles.dashboardCardContent, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                <Text style={[styles.dashboardCardTitle, { color: colors.text }]}>
+                  {isAr ? "البريد الوارد" : "Inbox"}
+                </Text>
+                <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
+                  {isAr ? "رسائل فيسبوك وإنستغرام مصنفة حسب البيج" : "Facebook & Instagram messages by page"}
+                </Text>
+              </View>
+              <View style={{ alignItems: "center" }}>
+                {inboxTotalUnread > 0 && (
+                  <View style={[styles.inboxTotalBadge, { backgroundColor: colors.error }]}>
+                    <Text style={styles.inboxTotalBadgeText}>{inboxTotalUnread}</Text>
+                  </View>
+                )}
+                <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
+              </View>
             </Pressable>
           </Animated.View>
         </View>
@@ -5154,6 +5313,270 @@ export default function LatestOrdersScreen() {
           )}
         </View>
       </Modal>
+
+      <Modal
+        visible={inboxModalVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => {
+          if (inboxSelectedConv) {
+            setInboxSelectedConv(null);
+            setInboxMessages([]);
+          } else if (inboxSelectedPage) {
+            setInboxSelectedPage(null);
+          } else {
+            setInboxModalVisible(false);
+          }
+        }}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <LinearGradient
+            colors={[colors.gradientStart, colors.gradientEnd]}
+            style={styles.modalHeader}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <View style={[styles.modalHeaderRow, { paddingTop: topInset + 8, flexDirection: isAr ? "row-reverse" : "row" }]}>
+              <Pressable
+                onPress={() => {
+                  haptic();
+                  if (inboxSelectedConv) {
+                    setInboxSelectedConv(null);
+                    setInboxMessages([]);
+                  } else if (inboxSelectedPage) {
+                    setInboxSelectedPage(null);
+                  } else {
+                    setInboxModalVisible(false);
+                  }
+                }}
+                style={styles.headerButton}
+              >
+                <Ionicons name={isAr ? "arrow-forward" : "arrow-back"} size={24} color="#FFF" />
+              </Pressable>
+              <View style={{ flex: 1, alignItems: "center" }}>
+                <Text style={[styles.headerTitle, { color: "#FFF" }]}>
+                  {inboxSelectedConv
+                    ? inboxSelectedConv.senderName
+                    : inboxSelectedPage
+                      ? (INBOX_PAGE_MAP[inboxSelectedPage]?.[isAr ? "nameAr" : "nameEn"] || "")
+                      : (isAr ? "البريد الوارد" : "Inbox")}
+                </Text>
+                {!inboxSelectedConv && !inboxSelectedPage && inboxTotalUnread > 0 && (
+                  <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 11, color: "rgba(255,255,255,0.7)" }}>
+                    {inboxTotalUnread} {isAr ? "رسالة غير مقروءة" : "unread"}
+                  </Text>
+                )}
+                {inboxSelectedConv && (
+                  <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 11, color: "rgba(255,255,255,0.7)" }}>
+                    {INBOX_PAGE_MAP[inboxSelectedConv.pageId]?.[isAr ? "nameAr" : "nameEn"]} • {inboxSelectedConv.platform === "instagram" ? "Instagram" : "Messenger"}
+                  </Text>
+                )}
+              </View>
+              {!inboxSelectedConv && (
+                <Pressable
+                  onPress={() => { haptic(); fetchInboxConversations(); }}
+                  style={styles.headerButton}
+                >
+                  <Ionicons name="refresh" size={22} color="#FFF" />
+                </Pressable>
+              )}
+              {inboxSelectedConv && <View style={{ width: 40 }} />}
+            </View>
+          </LinearGradient>
+
+          {!inboxSelectedPage && !inboxSelectedConv && (
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 20 }}>
+              {inboxLoading && inboxConversations.length === 0 ? (
+                <View style={{ alignItems: "center", paddingTop: 60 }}>
+                  <ActivityIndicator size="large" color={colors.primary} />
+                  <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 14, color: colors.textSecondary, marginTop: 12 }}>
+                    {isAr ? "جاري تحميل الرسائل..." : "Loading messages..."}
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <View style={[styles.inboxSummaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <MaterialCommunityIcons name="email-multiple-outline" size={32} color={colors.primary} />
+                    <View style={{ marginLeft: 12, flex: 1 }}>
+                      <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 18, color: colors.text }}>
+                        {inboxConversations.length}
+                      </Text>
+                      <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 12, color: colors.textSecondary }}>
+                        {isAr ? "إجمالي المحادثات" : "Total conversations"}
+                      </Text>
+                    </View>
+                    {inboxTotalUnread > 0 && (
+                      <View style={[styles.inboxSummaryBadge, { backgroundColor: colors.error }]}>
+                        <Text style={styles.inboxSummaryBadgeText}>{inboxTotalUnread}</Text>
+                        <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 9, color: "#FFF" }}>
+                          {isAr ? "غير مقروءة" : "unread"}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {Object.entries(INBOX_PAGE_MAP).map(([pageId, info]) => {
+                    const pageConvs = inboxConversations.filter(c => c.pageId === pageId);
+                    const pageUnread = pageConvs.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+                    const messengerCount = pageConvs.filter(c => c.platform === "messenger").length;
+                    const igCount = pageConvs.filter(c => c.platform === "instagram").length;
+
+                    return (
+                      <Pressable
+                        key={pageId}
+                        onPress={() => {
+                          haptic();
+                          setInboxSelectedPage(pageId);
+                        }}
+                        style={[styles.inboxPageCard, { backgroundColor: colors.card, borderColor: colors.border, flexDirection: isAr ? "row-reverse" : "row" }]}
+                      >
+                        <View style={[styles.inboxPageIcon, { backgroundColor: info.color + "20" }]}>
+                          <MaterialCommunityIcons name={info.icon as any} size={26} color={info.color} />
+                        </View>
+                        <View style={[styles.inboxPageInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                          <Text style={[styles.inboxPageName, { color: colors.text }]}>
+                            {isAr ? info.nameAr : info.nameEn}
+                          </Text>
+                          <View style={[styles.inboxPagePlatforms, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                            {messengerCount > 0 && (
+                              <View style={[styles.inboxPlatformTag, { backgroundColor: "#1877F2" + "15" }]}>
+                                <Ionicons name="chatbubble" size={10} color="#1877F2" />
+                                <Text style={[styles.inboxPlatformTagText, { color: "#1877F2" }]}>{messengerCount}</Text>
+                              </View>
+                            )}
+                            {igCount > 0 && (
+                              <View style={[styles.inboxPlatformTag, { backgroundColor: "#E1306C" + "15" }]}>
+                                <Ionicons name="logo-instagram" size={10} color="#E1306C" />
+                                <Text style={[styles.inboxPlatformTagText, { color: "#E1306C" }]}>{igCount}</Text>
+                              </View>
+                            )}
+                          </View>
+                        </View>
+                        <View style={{ alignItems: "center", gap: 4 }}>
+                          {pageUnread > 0 && (
+                            <View style={[styles.inboxPageBadge, { backgroundColor: colors.error }]}>
+                              <Text style={styles.inboxPageBadgeText}>{pageUnread}</Text>
+                            </View>
+                          )}
+                          <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={18} color={colors.textSecondary} />
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </>
+              )}
+            </ScrollView>
+          )}
+
+          {inboxSelectedPage && !inboxSelectedConv && (
+            <FlatList
+              data={getInboxPageConvs(inboxSelectedPage)}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 20 }}
+              ListEmptyComponent={
+                <View style={{ alignItems: "center", paddingTop: 60 }}>
+                  <MaterialCommunityIcons name="message-text-outline" size={56} color={colors.primaryLight} />
+                  <Text style={{ fontFamily: "Poppins_500Medium", fontSize: 15, color: colors.textSecondary, marginTop: 12 }}>
+                    {isAr ? "لا توجد محادثات لهذا البيج" : "No conversations for this page"}
+                  </Text>
+                </View>
+              }
+              renderItem={({ item: conv }) => (
+                <Pressable
+                  onPress={() => {
+                    haptic();
+                    setInboxSelectedConv(conv);
+                    fetchInboxMessages(conv.id, conv.pageId);
+                  }}
+                  style={[styles.inboxConvCard, { backgroundColor: colors.card, borderColor: conv.unreadCount > 0 ? colors.primary + "40" : colors.border, flexDirection: isAr ? "row-reverse" : "row" }]}
+                >
+                  <View style={[styles.inboxConvAvatar, { backgroundColor: conv.platform === "instagram" ? "#E1306C" + "20" : "#1877F2" + "20", borderColor: conv.platform === "instagram" ? "#E1306C" : "#1877F2" }]}>
+                    <Text style={[styles.inboxConvAvatarText, { color: conv.platform === "instagram" ? "#E1306C" : "#1877F2" }]}>
+                      {conv.senderName?.charAt(0)?.toUpperCase() || "?"}
+                    </Text>
+                  </View>
+                  <View style={[styles.inboxConvInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                    <View style={[styles.inboxConvHeader, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                      <Text style={[styles.inboxConvName, { color: colors.text, fontFamily: conv.unreadCount > 0 ? "Poppins_700Bold" : "Poppins_500Medium" }]} numberOfLines={1}>
+                        {conv.senderName}
+                      </Text>
+                      <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 11, color: colors.textSecondary }}>
+                        {formatInboxTime(conv.updatedTime)}
+                      </Text>
+                    </View>
+                    <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 12, color: colors.textSecondary, textAlign: isAr ? "right" : "left" }} numberOfLines={1}>
+                      {conv.snippet || (isAr ? "بدون رسالة" : "No message")}
+                    </Text>
+                    <View style={[styles.inboxConvFooter, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                      <View style={[styles.inboxPlatformTag, { backgroundColor: conv.platform === "instagram" ? "#E1306C15" : "#1877F215" }]}>
+                        <Ionicons name={conv.platform === "instagram" ? "logo-instagram" : "chatbubble"} size={10} color={conv.platform === "instagram" ? "#E1306C" : "#1877F2"} />
+                        <Text style={[styles.inboxPlatformTagText, { color: conv.platform === "instagram" ? "#E1306C" : "#1877F2" }]}>
+                          {conv.platform === "instagram" ? "Instagram" : "Messenger"}
+                        </Text>
+                      </View>
+                      {conv.unreadCount > 0 && (
+                        <View style={[styles.inboxConvBadge, { backgroundColor: colors.primary }]}>
+                          <Text style={styles.inboxConvBadgeText}>{conv.unreadCount}</Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                </Pressable>
+              )}
+            />
+          )}
+
+          {inboxSelectedConv && (
+            <View style={{ flex: 1 }}>
+              {inboxMsgLoading ? (
+                <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+                  <ActivityIndicator size="large" color={colors.primary} />
+                </View>
+              ) : (
+                <FlatList
+                  data={inboxMessages}
+                  keyExtractor={(item) => item.id}
+                  inverted
+                  contentContainerStyle={{ padding: 16, paddingBottom: 8 }}
+                  renderItem={({ item: msg }) => (
+                    <View style={[{ flexDirection: "row", marginBottom: 8 }, msg.isFromPage ? { justifyContent: "flex-end" } : { justifyContent: "flex-start" }]}>
+                      <View style={[styles.inboxMsgBubble, msg.isFromPage ? { backgroundColor: colors.primary, borderBottomRightRadius: 4 } : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderBottomLeftRadius: 4 }]}>
+                        <Text style={[styles.inboxMsgText, { color: msg.isFromPage ? "#FFF" : colors.text }]}>
+                          {msg.text || (msg.attachments?.length > 0 ? (isAr ? "📎 مرفق" : "📎 Attachment") : "")}
+                        </Text>
+                        <Text style={[styles.inboxMsgTime, { color: msg.isFromPage ? "rgba(255,255,255,0.6)" : colors.textSecondary }]}>
+                          {new Date(msg.timestamp).toLocaleTimeString(isAr ? "ar-IQ" : "en", { hour: "2-digit", minute: "2-digit" })}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                />
+              )}
+              <View style={[styles.inboxInputBar, { borderTopColor: colors.border, paddingBottom: bottomInset + 8 }]}>
+                <TextInput
+                  style={[styles.inboxTextInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                  value={inboxReplyText}
+                  onChangeText={setInboxReplyText}
+                  placeholder={isAr ? "اكتب رسالة..." : "Type a message..."}
+                  placeholderTextColor={colors.textSecondary}
+                  multiline
+                />
+                <Pressable
+                  onPress={() => { haptic(); sendInboxReply(); }}
+                  disabled={inboxSending || !inboxReplyText.trim()}
+                  style={[styles.inboxSendBtn, { backgroundColor: inboxReplyText.trim() ? colors.primary : colors.border }]}
+                >
+                  {inboxSending ? (
+                    <ActivityIndicator size="small" color="#FFF" />
+                  ) : (
+                    <Ionicons name="send" size={18} color="#FFF" />
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -6398,5 +6821,200 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 8,
     paddingHorizontal: 16,
+  },
+  inboxBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    backgroundColor: "#F44336",
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 3,
+  },
+  inboxBadgeText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 8,
+    color: "#FFF",
+  },
+  inboxTotalBadge: {
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 6,
+    marginBottom: 4,
+  },
+  inboxTotalBadgeText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 10,
+    color: "#FFF",
+  },
+  inboxSummaryCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  inboxSummaryBadge: {
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignItems: "center",
+  },
+  inboxSummaryBadgeText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 16,
+    color: "#FFF",
+  },
+  inboxPageCard: {
+    alignItems: "center",
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 10,
+    gap: 12,
+  },
+  inboxPageIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  inboxPageInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  inboxPageName: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14,
+  },
+  inboxPagePlatforms: {
+    gap: 6,
+  },
+  inboxPlatformTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  inboxPlatformTagText: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 10,
+  },
+  inboxPageBadge: {
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 6,
+  },
+  inboxPageBadgeText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 10,
+    color: "#FFF",
+  },
+  inboxConvCard: {
+    alignItems: "center",
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 8,
+    gap: 12,
+  },
+  inboxConvAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 2,
+  },
+  inboxConvAvatarText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 18,
+  },
+  inboxConvInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  inboxConvHeader: {
+    justifyContent: "space-between",
+    width: "100%",
+    alignItems: "center",
+  },
+  inboxConvName: {
+    fontSize: 13,
+    flex: 1,
+    marginRight: 8,
+  },
+  inboxConvFooter: {
+    alignItems: "center",
+    gap: 8,
+    marginTop: 2,
+  },
+  inboxConvBadge: {
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 4,
+  },
+  inboxConvBadgeText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 9,
+    color: "#FFF",
+  },
+  inboxMsgBubble: {
+    maxWidth: width * 0.75,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  inboxMsgText: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  inboxMsgTime: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 10,
+    marginTop: 4,
+    alignSelf: "flex-end",
+  },
+  inboxInputBar: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    borderTopWidth: 1,
+  },
+  inboxTextInput: {
+    flex: 1,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    fontFamily: "Poppins_400Regular",
+    fontSize: 14,
+    maxHeight: 100,
+  },
+  inboxSendBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });
