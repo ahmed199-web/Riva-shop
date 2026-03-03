@@ -68,6 +68,7 @@ interface StaffMember {
   username: string;
   password: string;
   isAdmin: boolean;
+  assignedPageId?: string;
 }
 
 interface ProductItem {
@@ -706,6 +707,32 @@ export default function LatestOrdersScreen() {
   const [inboxReplyText, setInboxReplyText] = useState("");
   const [inboxSending, setInboxSending] = useState(false);
   const [inboxTotalUnread, setInboxTotalUnread] = useState(0);
+  const [inboxOrderMode, setInboxOrderMode] = useState(false);
+  const [inboxSelectedImages, setInboxSelectedImages] = useState<string[]>([]);
+  const [inboxOrderStep, setInboxOrderStep] = useState(0);
+  const [inboxOrderData, setInboxOrderData] = useState<{
+    customerName: string;
+    customerProvince: string;
+    customerArea: string;
+    nearestPoint: string;
+    customerPhone1: string;
+    customerPhone2: string;
+    orderType: string;
+    deliveryFee: number;
+    discount: number;
+  }>({
+    customerName: "",
+    customerProvince: "",
+    customerArea: "",
+    nearestPoint: "",
+    customerPhone1: "",
+    customerPhone2: "",
+    orderType: "clothes",
+    deliveryFee: 5000,
+    discount: 0,
+  });
+  const [inboxOrderInput, setInboxOrderInput] = useState("");
+  const [assignPageStaffId, setAssignPageStaffId] = useState<string | null>(null);
 
   const filteredOrders = orders.filter(o => {
     const q = searchQuery.toLowerCase();
@@ -1002,6 +1029,97 @@ export default function LatestOrdersScreen() {
       return () => clearInterval(bgInterval);
     }
   }, [currentUser]);
+
+  const toggleInboxImage = (uri: string) => {
+    setInboxSelectedImages(prev =>
+      prev.includes(uri) ? prev.filter(u => u !== uri) : [...prev, uri]
+    );
+  };
+
+  const INBOX_ORDER_STEPS = [
+    { key: "customerName", labelAr: "اسم الزبون", labelEn: "Customer Name", required: true },
+    { key: "customerPhone1", labelAr: "رقم الهاتف", labelEn: "Phone Number", required: true },
+    { key: "customerProvince", labelAr: "المحافظة", labelEn: "Province", required: true, type: "province" },
+    { key: "customerArea", labelAr: "المنطقة", labelEn: "Area", required: true },
+    { key: "nearestPoint", labelAr: "أقرب نقطة دالة", labelEn: "Nearest Landmark", required: false },
+    { key: "customerPhone2", labelAr: "رقم هاتف ثاني", labelEn: "Second Phone", required: false },
+    { key: "deliveryFee", labelAr: "أجور التوصيل", labelEn: "Delivery Fee", required: false, type: "number" },
+  ];
+
+  const submitInboxOrder = async () => {
+    if (!inboxOrderData.customerName || !inboxOrderData.customerPhone1 || !inboxOrderData.customerProvince || !inboxOrderData.customerArea) return;
+    try {
+      const products: ProductItem[] = inboxSelectedImages.map((uri, i) => ({
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 9) + i,
+        imageUri: uri,
+        size: "",
+        price: 0,
+        quantity: 1,
+      }));
+
+      let orderNumber = 1;
+      try {
+        const res = await fetch(`${getApiBase()}/api/order-sequence/next`, { method: "POST" });
+        const data = await res.json();
+        if (data.next) orderNumber = data.next;
+      } catch {
+        const seqStr = await AsyncStorage.getItem(ORDER_SEQ_KEY);
+        orderNumber = seqStr ? parseInt(seqStr) + 1 : 1;
+        await AsyncStorage.setItem(ORDER_SEQ_KEY, orderNumber.toString());
+      }
+
+      const now = new Date();
+      const newOrder: FullOrder = {
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+        orderNumber,
+        orderType: inboxOrderData.orderType,
+        customerName: inboxOrderData.customerName,
+        customerProvince: inboxOrderData.customerProvince,
+        customerArea: inboxOrderData.customerArea,
+        nearestPoint: inboxOrderData.nearestPoint || undefined,
+        customerPhone1: inboxOrderData.customerPhone1,
+        customerPhone2: inboxOrderData.customerPhone2,
+        products,
+        totalCost: 0,
+        totalItems: products.length,
+        deliveryFee: inboxOrderData.deliveryFee,
+        discount: inboxOrderData.discount,
+        accountPlatform: inboxSelectedConv?.platform || "messenger",
+        date: now.toISOString(),
+        status: "pending",
+      };
+
+      const updated = [newOrder, ...orders];
+      setOrders(updated);
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+
+      setInboxOrderMode(false);
+      setInboxSelectedImages([]);
+      setInboxOrderStep(0);
+      setInboxOrderData({
+        customerName: "", customerProvince: "", customerArea: "",
+        nearestPoint: "", customerPhone1: "", customerPhone2: "",
+        orderType: "clothes", deliveryFee: 5000, discount: 0,
+      });
+      setInboxOrderInput("");
+
+      Alert.alert(
+        isAr ? "تم تثبيت الطلب" : "Order Created",
+        isAr ? `طلب رقم ${orderNumber} تم تثبيته بنجاح` : `Order #${orderNumber} created successfully`
+      );
+    } catch (e) {
+      console.log("Inbox order error:", e);
+    }
+  };
+
+  const handleAssignPage = (staffId: string, pageId: string | undefined) => {
+    const updated = staffMembers.map(s =>
+      s.id === staffId ? { ...s, assignedPageId: pageId } : s
+    );
+    setStaffMembers(updated);
+    AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    setAssignPageStaffId(null);
+  };
 
   const getDeviceToken = async (deviceId: string): Promise<string> => {
     let token = await AsyncStorage.getItem("riva_device_token");
@@ -2478,6 +2596,45 @@ export default function LatestOrdersScreen() {
 
           <Animated.View entering={FadeInDown.delay(100).springify()}>
             <Pressable
+              onPress={() => {
+                haptic();
+                setInboxSelectedPage(null);
+                setInboxSelectedConv(null);
+                setInboxModalVisible(true);
+              }}
+              style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: "#1877F2" + "40", shadowColor: "#1877F2", flexDirection: isAr ? "row-reverse" : "row" }]}
+            >
+              <View style={[styles.dashboardCardIcon, { backgroundColor: "#1877F2" + "25" }]}>
+                <View>
+                  <MaterialCommunityIcons name="message-text-outline" size={28} color="#1877F2" />
+                  {inboxTotalUnread > 0 && (
+                    <View style={styles.inboxBadge}>
+                      <Text style={styles.inboxBadgeText}>{inboxTotalUnread > 99 ? "99+" : inboxTotalUnread}</Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+              <View style={[styles.dashboardCardContent, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                <Text style={[styles.dashboardCardTitle, { color: colors.text }]}>
+                  {isAr ? "البريد الوارد" : "Inbox"}
+                </Text>
+                <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
+                  {isAr ? `${inboxConversations.length} محادثة • ${inboxTotalUnread} غير مقروءة` : `${inboxConversations.length} conversations • ${inboxTotalUnread} unread`}
+                </Text>
+              </View>
+              <View style={{ alignItems: "center" }}>
+                {inboxTotalUnread > 0 && (
+                  <View style={[styles.inboxTotalBadge, { backgroundColor: colors.error }]}>
+                    <Text style={styles.inboxTotalBadgeText}>{inboxTotalUnread}</Text>
+                  </View>
+                )}
+                <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
+              </View>
+            </Pressable>
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(200).springify()}>
+            <Pressable
               onPress={openModal}
               style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
             >
@@ -2622,44 +2779,6 @@ export default function LatestOrdersScreen() {
             </Pressable>
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(700).springify()}>
-            <Pressable
-              onPress={() => {
-                haptic();
-                setInboxSelectedPage(null);
-                setInboxSelectedConv(null);
-                setInboxModalVisible(true);
-              }}
-              style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.primary, flexDirection: isAr ? "row-reverse" : "row" }]}
-            >
-              <View style={[styles.dashboardCardIcon, { backgroundColor: "#1877F2" + "25" }]}>
-                <View>
-                  <MaterialCommunityIcons name="message-text-outline" size={28} color="#1877F2" />
-                  {inboxTotalUnread > 0 && (
-                    <View style={styles.inboxBadge}>
-                      <Text style={styles.inboxBadgeText}>{inboxTotalUnread > 99 ? "99+" : inboxTotalUnread}</Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-              <View style={[styles.dashboardCardContent, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
-                <Text style={[styles.dashboardCardTitle, { color: colors.text }]}>
-                  {isAr ? "البريد الوارد" : "Inbox"}
-                </Text>
-                <Text style={[styles.dashboardCardDesc, { color: colors.textSecondary }]}>
-                  {isAr ? "رسائل فيسبوك وإنستغرام مصنفة حسب البيج" : "Facebook & Instagram messages by page"}
-                </Text>
-              </View>
-              <View style={{ alignItems: "center" }}>
-                {inboxTotalUnread > 0 && (
-                  <View style={[styles.inboxTotalBadge, { backgroundColor: colors.error }]}>
-                    <Text style={styles.inboxTotalBadgeText}>{inboxTotalUnread}</Text>
-                  </View>
-                )}
-                <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={22} color={colors.textSecondary} />
-              </View>
-            </Pressable>
-          </Animated.View>
         </View>
       </ScrollView>
 
@@ -5384,89 +5503,120 @@ export default function LatestOrdersScreen() {
             </View>
           </LinearGradient>
 
-          {!inboxSelectedPage && !inboxSelectedConv && (
-            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 20 }}>
-              {inboxLoading && inboxConversations.length === 0 ? (
-                <View style={{ alignItems: "center", paddingTop: 60 }}>
-                  <ActivityIndicator size="large" color={colors.primary} />
-                  <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 14, color: colors.textSecondary, marginTop: 12 }}>
-                    {isAr ? "جاري تحميل الرسائل..." : "Loading messages..."}
+          {!inboxSelectedPage && !inboxSelectedConv && (() => {
+            const isAdmin = currentUser?.isAdmin === true;
+            const assignedPage = currentUser?.assignedPageId;
+            const visiblePages = isAdmin
+              ? Object.entries(INBOX_PAGE_MAP)
+              : assignedPage
+                ? Object.entries(INBOX_PAGE_MAP).filter(([pid]) => pid === assignedPage)
+                : [];
+
+            if (!isAdmin && !assignedPage) {
+              return (
+                <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 32 }}>
+                  <Ionicons name="lock-closed-outline" size={56} color={colors.textSecondary} />
+                  <Text style={{ fontFamily: "Poppins_500Medium", fontSize: 15, color: colors.textSecondary, marginTop: 12, textAlign: "center" }}>
+                    {isAr ? "لم يتم تخصيص بيج لك بعد. تواصل مع المسؤول." : "No page assigned to you yet. Contact admin."}
                   </Text>
                 </View>
-              ) : (
-                <>
-                  <View style={[styles.inboxSummaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                    <MaterialCommunityIcons name="email-multiple-outline" size={32} color={colors.primary} />
-                    <View style={{ marginLeft: 12, flex: 1 }}>
-                      <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 18, color: colors.text }}>
-                        {inboxConversations.length}
-                      </Text>
-                      <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 12, color: colors.textSecondary }}>
-                        {isAr ? "إجمالي المحادثات" : "Total conversations"}
-                      </Text>
-                    </View>
-                    {inboxTotalUnread > 0 && (
-                      <View style={[styles.inboxSummaryBadge, { backgroundColor: colors.error }]}>
-                        <Text style={styles.inboxSummaryBadgeText}>{inboxTotalUnread}</Text>
-                        <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 9, color: "#FFF" }}>
-                          {isAr ? "غير مقروءة" : "unread"}
+              );
+            }
+
+            if (!isAdmin && assignedPage) {
+              setTimeout(() => setInboxSelectedPage(assignedPage), 0);
+              return null;
+            }
+
+            return (
+              <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 20 }}>
+                {inboxLoading && inboxConversations.length === 0 ? (
+                  <View style={{ alignItems: "center", paddingTop: 60 }}>
+                    <ActivityIndicator size="large" color={colors.primary} />
+                    <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 14, color: colors.textSecondary, marginTop: 12 }}>
+                      {isAr ? "جاري تحميل الرسائل..." : "Loading messages..."}
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    <View style={[styles.inboxSummaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                      <MaterialCommunityIcons name="email-multiple-outline" size={32} color={colors.primary} />
+                      <View style={{ marginLeft: 12, flex: 1 }}>
+                        <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 18, color: colors.text }}>
+                          {inboxConversations.length}
+                        </Text>
+                        <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 12, color: colors.textSecondary }}>
+                          {isAr ? "إجمالي المحادثات" : "Total conversations"}
                         </Text>
                       </View>
-                    )}
-                  </View>
-
-                  {Object.entries(INBOX_PAGE_MAP).map(([pageId, info]) => {
-                    const pageConvs = inboxConversations.filter(c => c.pageId === pageId);
-                    const pageUnread = pageConvs.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
-                    const messengerCount = pageConvs.filter(c => c.platform === "messenger").length;
-                    const igCount = pageConvs.filter(c => c.platform === "instagram").length;
-
-                    return (
-                      <Pressable
-                        key={pageId}
-                        onPress={() => {
-                          haptic();
-                          setInboxSelectedPage(pageId);
-                        }}
-                        style={[styles.inboxPageCard, { backgroundColor: colors.card, borderColor: colors.border, flexDirection: isAr ? "row-reverse" : "row" }]}
-                      >
-                        <View style={[styles.inboxPageIcon, { backgroundColor: info.color + "20" }]}>
-                          <MaterialCommunityIcons name={info.icon as any} size={26} color={info.color} />
-                        </View>
-                        <View style={[styles.inboxPageInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
-                          <Text style={[styles.inboxPageName, { color: colors.text }]}>
-                            {isAr ? info.nameAr : info.nameEn}
+                      {inboxTotalUnread > 0 && (
+                        <View style={[styles.inboxSummaryBadge, { backgroundColor: colors.error }]}>
+                          <Text style={styles.inboxSummaryBadgeText}>{inboxTotalUnread}</Text>
+                          <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 9, color: "#FFF" }}>
+                            {isAr ? "غير مقروءة" : "unread"}
                           </Text>
-                          <View style={[styles.inboxPagePlatforms, { flexDirection: isAr ? "row-reverse" : "row" }]}>
-                            {messengerCount > 0 && (
-                              <View style={[styles.inboxPlatformTag, { backgroundColor: "#1877F2" + "15" }]}>
-                                <Ionicons name="chatbubble" size={10} color="#1877F2" />
-                                <Text style={[styles.inboxPlatformTagText, { color: "#1877F2" }]}>{messengerCount}</Text>
-                              </View>
-                            )}
-                            {igCount > 0 && (
-                              <View style={[styles.inboxPlatformTag, { backgroundColor: "#E1306C" + "15" }]}>
-                                <Ionicons name="logo-instagram" size={10} color="#E1306C" />
-                                <Text style={[styles.inboxPlatformTagText, { color: "#E1306C" }]}>{igCount}</Text>
-                              </View>
-                            )}
+                        </View>
+                      )}
+                    </View>
+
+                    {visiblePages.map(([pageId, info]) => {
+                      const pageConvs = inboxConversations.filter(c => c.pageId === pageId);
+                      const pageUnread = pageConvs.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+                      const totalConvs = pageConvs.length;
+                      const messengerCount = pageConvs.filter(c => c.platform === "messenger").length;
+                      const igCount = pageConvs.filter(c => c.platform === "instagram").length;
+
+                      return (
+                        <Pressable
+                          key={pageId}
+                          onPress={() => {
+                            haptic();
+                            setInboxSelectedPage(pageId);
+                          }}
+                          style={[styles.inboxPageCard, { backgroundColor: colors.card, borderColor: colors.border, flexDirection: isAr ? "row-reverse" : "row" }]}
+                        >
+                          <View style={[styles.inboxPageIcon, { backgroundColor: info.color + "20" }]}>
+                            <MaterialCommunityIcons name={info.icon as any} size={26} color={info.color} />
                           </View>
-                        </View>
-                        <View style={{ alignItems: "center", gap: 4 }}>
-                          {pageUnread > 0 && (
-                            <View style={[styles.inboxPageBadge, { backgroundColor: colors.error }]}>
-                              <Text style={styles.inboxPageBadgeText}>{pageUnread}</Text>
+                          <View style={[styles.inboxPageInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                            <Text style={[styles.inboxPageName, { color: colors.text }]}>
+                              {isAr ? info.nameAr : info.nameEn}
+                            </Text>
+                            <View style={[styles.inboxPagePlatforms, { flexDirection: isAr ? "row-reverse" : "row" }]}>
+                              <View style={[styles.inboxPlatformTag, { backgroundColor: colors.primary + "15" }]}>
+                                <Ionicons name="chatbubbles-outline" size={10} color={colors.primary} />
+                                <Text style={[styles.inboxPlatformTagText, { color: colors.primary }]}>{totalConvs}</Text>
+                              </View>
+                              {messengerCount > 0 && (
+                                <View style={[styles.inboxPlatformTag, { backgroundColor: "#1877F2" + "15" }]}>
+                                  <Ionicons name="chatbubble" size={10} color="#1877F2" />
+                                  <Text style={[styles.inboxPlatformTagText, { color: "#1877F2" }]}>{messengerCount}</Text>
+                                </View>
+                              )}
+                              {igCount > 0 && (
+                                <View style={[styles.inboxPlatformTag, { backgroundColor: "#E1306C" + "15" }]}>
+                                  <Ionicons name="logo-instagram" size={10} color="#E1306C" />
+                                  <Text style={[styles.inboxPlatformTagText, { color: "#E1306C" }]}>{igCount}</Text>
+                                </View>
+                              )}
                             </View>
-                          )}
-                          <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={18} color={colors.textSecondary} />
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </>
-              )}
-            </ScrollView>
-          )}
+                          </View>
+                          <View style={{ alignItems: "center", gap: 4 }}>
+                            {pageUnread > 0 && (
+                              <View style={[styles.inboxPageBadge, { backgroundColor: colors.error }]}>
+                                <Text style={styles.inboxPageBadgeText}>{pageUnread}</Text>
+                              </View>
+                            )}
+                            <Ionicons name={isAr ? "chevron-back" : "chevron-forward"} size={18} color={colors.textSecondary} />
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </>
+                )}
+              </ScrollView>
+            );
+          })()}
 
           {inboxSelectedPage && !inboxSelectedConv && (
             <FlatList
@@ -5538,41 +5688,181 @@ export default function LatestOrdersScreen() {
                   keyExtractor={(item) => item.id}
                   inverted
                   contentContainerStyle={{ padding: 16, paddingBottom: 8 }}
-                  renderItem={({ item: msg }) => (
-                    <View style={[{ flexDirection: "row", marginBottom: 8 }, msg.isFromPage ? { justifyContent: "flex-end" } : { justifyContent: "flex-start" }]}>
-                      <View style={[styles.inboxMsgBubble, msg.isFromPage ? { backgroundColor: colors.primary, borderBottomRightRadius: 4 } : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderBottomLeftRadius: 4 }]}>
-                        <Text style={[styles.inboxMsgText, { color: msg.isFromPage ? "#FFF" : colors.text }]}>
-                          {msg.text || (msg.attachments?.length > 0 ? (isAr ? "📎 مرفق" : "📎 Attachment") : "")}
-                        </Text>
-                        <Text style={[styles.inboxMsgTime, { color: msg.isFromPage ? "rgba(255,255,255,0.6)" : colors.textSecondary }]}>
-                          {new Date(msg.timestamp).toLocaleTimeString(isAr ? "ar-IQ" : "en", { hour: "2-digit", minute: "2-digit" })}
-                        </Text>
+                  renderItem={({ item: msg }) => {
+                    const imageAttachments = msg.attachments?.filter((a: any) => a.mime_type?.startsWith("image/") || a.image_data) || [];
+                    return (
+                      <View style={[{ flexDirection: "row", marginBottom: 8 }, msg.isFromPage ? { justifyContent: "flex-end" } : { justifyContent: "flex-start" }]}>
+                        <View style={[styles.inboxMsgBubble, { maxWidth: width * 0.8 }, msg.isFromPage ? { backgroundColor: colors.primary, borderBottomRightRadius: 4 } : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderBottomLeftRadius: 4 }]}>
+                          {imageAttachments.map((att: any, idx: number) => {
+                            const imgUrl = att.image_data?.url || att.image_data?.preview_url || "";
+                            if (!imgUrl) return null;
+                            const isSelected = inboxSelectedImages.includes(imgUrl);
+                            return (
+                              <Pressable
+                                key={idx}
+                                onPress={() => { haptic(); toggleInboxImage(imgUrl); }}
+                                style={{ marginBottom: 6, borderRadius: 10, overflow: "hidden", borderWidth: isSelected ? 2 : 0, borderColor: colors.success }}
+                              >
+                                <Image source={{ uri: imgUrl }} style={{ width: width * 0.6, height: width * 0.6 * (9/16), borderRadius: 10 }} contentFit="cover" />
+                                {isSelected && (
+                                  <View style={{ position: "absolute", top: 6, right: 6, backgroundColor: colors.success, borderRadius: 12, width: 24, height: 24, justifyContent: "center", alignItems: "center" }}>
+                                    <Ionicons name="checkmark" size={16} color="#FFF" />
+                                  </View>
+                                )}
+                              </Pressable>
+                            );
+                          })}
+                          {msg.text ? (
+                            <Text style={[styles.inboxMsgText, { color: msg.isFromPage ? "#FFF" : colors.text }]}>
+                              {msg.text}
+                            </Text>
+                          ) : imageAttachments.length === 0 ? (
+                            <Text style={[styles.inboxMsgText, { color: msg.isFromPage ? "#FFF" : colors.text }]}>
+                              {msg.attachments?.length > 0 ? (isAr ? "📎 مرفق" : "📎 Attachment") : ""}
+                            </Text>
+                          ) : null}
+                          <Text style={[styles.inboxMsgTime, { color: msg.isFromPage ? "rgba(255,255,255,0.6)" : colors.textSecondary }]}>
+                            {new Date(msg.timestamp).toLocaleTimeString(isAr ? "ar-IQ" : "en", { hour: "2-digit", minute: "2-digit" })}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  }}
+                />
+              )}
+
+              {inboxSelectedImages.length > 0 && !inboxOrderMode && (
+                <View style={[styles.inboxOrderBar, { backgroundColor: colors.success, paddingBottom: 4 }]}>
+                  <Pressable
+                    onPress={() => { haptic(); setInboxOrderMode(true); setInboxOrderStep(0); setInboxOrderInput(""); }}
+                    style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 10 }}
+                  >
+                    <Ionicons name="add-circle" size={22} color="#FFF" />
+                    <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 14, color: "#FFF" }}>
+                      {isAr ? `تثبيت طلب جديد (${inboxSelectedImages.length} صورة)` : `Pin New Order (${inboxSelectedImages.length} images)`}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {inboxOrderMode && (
+                <View style={[styles.inboxOrderPanel, { backgroundColor: colors.card, borderTopColor: colors.border }]}>
+                  {inboxOrderStep < INBOX_ORDER_STEPS.length ? (() => {
+                    const step = INBOX_ORDER_STEPS[inboxOrderStep];
+                    return (
+                      <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+                        <View style={{ flexDirection: isAr ? "row-reverse" : "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                          <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 13, color: colors.text }}>
+                            {isAr ? step.labelAr : step.labelEn} {step.required ? "*" : `(${isAr ? "اختياري" : "optional"})`}
+                          </Text>
+                          <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 11, color: colors.textSecondary }}>
+                            {inboxOrderStep + 1}/{INBOX_ORDER_STEPS.length}
+                          </Text>
+                        </View>
+                        {step.type === "province" ? (
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+                            {IRAQ_PROVINCES.map(p => (
+                              <Pressable
+                                key={p}
+                                onPress={() => {
+                                  haptic();
+                                  setInboxOrderData(prev => ({ ...prev, customerProvince: p }));
+                                  setInboxOrderStep(s => s + 1);
+                                }}
+                                style={[{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, marginRight: 6, borderWidth: 1 }, inboxOrderData.customerProvince === p ? { backgroundColor: colors.primary, borderColor: colors.primary } : { backgroundColor: colors.background, borderColor: colors.border }]}
+                              >
+                                <Text style={{ fontFamily: "Poppins_500Medium", fontSize: 12, color: inboxOrderData.customerProvince === p ? "#FFF" : colors.text }}>{p}</Text>
+                              </Pressable>
+                            ))}
+                          </ScrollView>
+                        ) : (
+                          <View style={{ flexDirection: isAr ? "row-reverse" : "row", gap: 8 }}>
+                            <TextInput
+                              style={[styles.inboxTextInput, { flex: 1, backgroundColor: colors.background, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                              value={inboxOrderInput}
+                              onChangeText={setInboxOrderInput}
+                              placeholder={isAr ? step.labelAr : step.labelEn}
+                              placeholderTextColor={colors.textSecondary}
+                              keyboardType={step.type === "number" || step.key.includes("Phone") ? "numeric" : "default"}
+                              autoFocus
+                            />
+                            <Pressable
+                              onPress={() => {
+                                haptic();
+                                if (inboxOrderInput.trim() || !step.required) {
+                                  setInboxOrderData(prev => ({ ...prev, [step.key]: step.type === "number" ? parseInt(inboxOrderInput) || 5000 : inboxOrderInput.trim() }));
+                                  setInboxOrderInput("");
+                                  setInboxOrderStep(s => s + 1);
+                                }
+                              }}
+                              style={[styles.inboxSendBtn, { backgroundColor: (inboxOrderInput.trim() || !step.required) ? colors.primary : colors.border }]}
+                            >
+                              <Ionicons name={inboxOrderInput.trim() || step.required ? "arrow-forward" : "play-skip-forward"} size={18} color="#FFF" />
+                            </Pressable>
+                            {!step.required && (
+                              <Pressable
+                                onPress={() => { haptic(); setInboxOrderInput(""); setInboxOrderStep(s => s + 1); }}
+                                style={{ justifyContent: "center", paddingHorizontal: 6 }}
+                              >
+                                <Text style={{ fontFamily: "Poppins_500Medium", fontSize: 11, color: colors.textSecondary }}>
+                                  {isAr ? "تخطي" : "Skip"}
+                                </Text>
+                              </Pressable>
+                            )}
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })() : (
+                    <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+                      <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 14, color: colors.text, textAlign: "center", marginBottom: 8 }}>
+                        {isAr ? "تأكيد تثبيت الطلب" : "Confirm Order"}
+                      </Text>
+                      <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 12, color: colors.textSecondary, textAlign: "center" }}>
+                        {inboxOrderData.customerName} • {inboxOrderData.customerProvince} • {inboxSelectedImages.length} {isAr ? "صورة" : "images"}
+                      </Text>
+                      <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
+                        <Pressable
+                          onPress={() => { haptic(); setInboxOrderMode(false); setInboxOrderStep(0); }}
+                          style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: colors.border, alignItems: "center" }}
+                        >
+                          <Text style={{ fontFamily: "Poppins_500Medium", fontSize: 13, color: colors.text }}>{isAr ? "إلغاء" : "Cancel"}</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => { haptic(); submitInboxOrder(); }}
+                          style={{ flex: 2, paddingVertical: 10, borderRadius: 10, backgroundColor: colors.success, alignItems: "center" }}
+                        >
+                          <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 13, color: "#FFF" }}>{isAr ? "تثبيت الطلب" : "Pin Order"}</Text>
+                        </Pressable>
                       </View>
                     </View>
                   )}
-                />
+                </View>
               )}
-              <View style={[styles.inboxInputBar, { borderTopColor: colors.border, paddingBottom: bottomInset + 8 }]}>
-                <TextInput
-                  style={[styles.inboxTextInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
-                  value={inboxReplyText}
-                  onChangeText={setInboxReplyText}
-                  placeholder={isAr ? "اكتب رسالة..." : "Type a message..."}
-                  placeholderTextColor={colors.textSecondary}
-                  multiline
-                />
-                <Pressable
-                  onPress={() => { haptic(); sendInboxReply(); }}
-                  disabled={inboxSending || !inboxReplyText.trim()}
-                  style={[styles.inboxSendBtn, { backgroundColor: inboxReplyText.trim() ? colors.primary : colors.border }]}
-                >
-                  {inboxSending ? (
-                    <ActivityIndicator size="small" color="#FFF" />
-                  ) : (
-                    <Ionicons name="send" size={18} color="#FFF" />
-                  )}
-                </Pressable>
-              </View>
+
+              {!inboxOrderMode && (
+                <View style={[styles.inboxInputBar, { borderTopColor: colors.border, paddingBottom: bottomInset + 8 }]}>
+                  <TextInput
+                    style={[styles.inboxTextInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text, textAlign: isAr ? "right" : "left" }]}
+                    value={inboxReplyText}
+                    onChangeText={setInboxReplyText}
+                    placeholder={isAr ? "اكتب رسالة..." : "Type a message..."}
+                    placeholderTextColor={colors.textSecondary}
+                    multiline
+                  />
+                  <Pressable
+                    onPress={() => { haptic(); sendInboxReply(); }}
+                    disabled={inboxSending || !inboxReplyText.trim()}
+                    style={[styles.inboxSendBtn, { backgroundColor: inboxReplyText.trim() ? colors.primary : colors.border }]}
+                  >
+                    {inboxSending ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <Ionicons name="send" size={18} color="#FFF" />
+                    )}
+                  </Pressable>
+                </View>
+              )}
             </View>
           )}
         </View>
