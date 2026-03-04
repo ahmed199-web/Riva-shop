@@ -7381,4 +7381,16 @@ const styles = StyleSheet.create({
   inboxOrderPanel: {
     borderTopWidth: 1,
   },
+  headerButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontFamily: "Poppins_600SemiBold",
+    textAlign: "center" as const,
+  },
 });
