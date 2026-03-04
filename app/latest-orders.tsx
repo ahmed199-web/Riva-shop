@@ -1091,7 +1091,7 @@ export default function LatestOrdersScreen() {
 
       const updated = [newOrder, ...orders];
       setOrders(updated);
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      await saveOrdersAndSync(updated);
 
       setInboxOrderMode(false);
       setInboxSelectedImages([]);
@@ -1112,12 +1112,12 @@ export default function LatestOrdersScreen() {
     }
   };
 
-  const handleAssignPage = (staffId: string, pageId: string | undefined) => {
+  const handleAssignPage = async (staffId: string, pageId: string | undefined) => {
     const updated = staffMembers.map(s =>
       s.id === staffId ? { ...s, assignedPageId: pageId } : s
     );
     setStaffMembers(updated);
-    AsyncStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+    await saveStaffAndSync(updated);
     setAssignPageStaffId(null);
   };
 
@@ -3693,35 +3693,82 @@ export default function LatestOrdersScreen() {
             showsVerticalScrollIndicator={false}
           >
             {staffMembers.map((staff) => (
-              <View
-                key={staff.id}
-                style={[
-                  styles.staffCard,
-                  { backgroundColor: colors.card, borderColor: colors.border, flexDirection: isAr ? "row-reverse" : "row" },
-                ]}
-              >
-                <View style={[styles.staffCardIcon, { backgroundColor: colors.primaryLight + "25" }]}>
-                  <Ionicons
-                    name={staff.isAdmin ? "shield-checkmark" : "person"}
-                    size={22}
-                    color={colors.primary}
-                  />
+              <View key={staff.id}>
+                <View
+                  style={[
+                    styles.staffCard,
+                    { backgroundColor: colors.card, borderColor: colors.border, flexDirection: isAr ? "row-reverse" : "row" },
+                  ]}
+                >
+                  <View style={[styles.staffCardIcon, { backgroundColor: colors.primaryLight + "25" }]}>
+                    <Ionicons
+                      name={staff.isAdmin ? "shield-checkmark" : "person"}
+                      size={22}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <View style={[styles.staffCardInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
+                    <Text style={[styles.staffCardName, { color: colors.text }]}>
+                      {staff.username}
+                    </Text>
+                    <Text style={[styles.staffCardEmail, { color: colors.textSecondary }]}>
+                      {staff.isAdmin ? "Admin" : t("addStaff", language).split(" ")[0]}
+                    </Text>
+                    {!staff.isAdmin && staff.assignedPageId && INBOX_PAGE_MAP[staff.assignedPageId] && (
+                      <View style={{ flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", gap: 4, marginTop: 4 }}>
+                        <MaterialCommunityIcons name={INBOX_PAGE_MAP[staff.assignedPageId].icon as any} size={14} color={INBOX_PAGE_MAP[staff.assignedPageId].color} />
+                        <Text style={{ fontFamily: "Poppins_400Regular", fontSize: 11, color: INBOX_PAGE_MAP[staff.assignedPageId].color }}>
+                          {isAr ? INBOX_PAGE_MAP[staff.assignedPageId].nameAr : INBOX_PAGE_MAP[staff.assignedPageId].nameEn}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={{ flexDirection: isAr ? "row-reverse" : "row", gap: 8, alignItems: "center" }}>
+                    {currentUser?.isAdmin && !staff.isAdmin && (
+                      <Pressable
+                        onPress={() => { haptic(); setAssignPageStaffId(assignPageStaffId === staff.id ? null : staff.id); }}
+                        style={[styles.staffRemoveBtn, { borderColor: "#1877F2" + "30", backgroundColor: "#1877F2" + "10" }]}
+                      >
+                        <MaterialCommunityIcons name="message-cog-outline" size={18} color="#1877F2" />
+                      </Pressable>
+                    )}
+                    {currentUser && staff.id !== currentUser.id && (
+                      <Pressable
+                        onPress={() => handleRemoveStaff(staff.id)}
+                        style={styles.staffRemoveBtn}
+                      >
+                        <Ionicons name="trash-outline" size={20} color={colors.error} />
+                      </Pressable>
+                    )}
+                  </View>
                 </View>
-                <View style={[styles.staffCardInfo, { alignItems: isAr ? "flex-end" : "flex-start" }]}>
-                  <Text style={[styles.staffCardName, { color: colors.text }]}>
-                    {staff.username}
-                  </Text>
-                  <Text style={[styles.staffCardEmail, { color: colors.textSecondary }]}>
-                    {staff.isAdmin ? "Admin" : t("addStaff", language).split(" ")[0]}
-                  </Text>
-                </View>
-                {currentUser && staff.id !== currentUser.id && (
-                  <Pressable
-                    onPress={() => handleRemoveStaff(staff.id)}
-                    style={styles.staffRemoveBtn}
-                  >
-                    <Ionicons name="trash-outline" size={20} color={colors.error} />
-                  </Pressable>
+                {assignPageStaffId === staff.id && (
+                  <View style={{ backgroundColor: colors.card, marginTop: -8, marginBottom: 12, borderRadius: 12, borderWidth: 1, borderColor: "#1877F2" + "30", padding: 12 }}>
+                    <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 12, color: colors.text, textAlign: isAr ? "right" : "left", marginBottom: 8 }}>
+                      {isAr ? "تخصيص بيج للموظف:" : "Assign page to staff:"}
+                    </Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      <Pressable
+                        onPress={() => { haptic(); handleAssignPage(staff.id, undefined); }}
+                        style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: !staff.assignedPageId ? colors.error : colors.border, backgroundColor: !staff.assignedPageId ? colors.error + "15" : colors.background }}
+                      >
+                        <Text style={{ fontFamily: "Poppins_500Medium", fontSize: 11, color: !staff.assignedPageId ? colors.error : colors.textSecondary }}>
+                          {isAr ? "بدون بيج" : "No page"}
+                        </Text>
+                      </Pressable>
+                      {Object.entries(INBOX_PAGE_MAP).map(([pid, info]) => (
+                        <Pressable
+                          key={pid}
+                          onPress={() => { haptic(); handleAssignPage(staff.id, pid); }}
+                          style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: staff.assignedPageId === pid ? info.color : colors.border, backgroundColor: staff.assignedPageId === pid ? info.color + "15" : colors.background }}
+                        >
+                          <Text style={{ fontFamily: "Poppins_500Medium", fontSize: 11, color: staff.assignedPageId === pid ? info.color : colors.textSecondary }}>
+                            {isAr ? info.nameAr : info.nameEn}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
                 )}
               </View>
             ))}
@@ -4548,7 +4595,7 @@ export default function LatestOrdersScreen() {
                     key={pageIdx}
                     ref={(ref) => { invoicePageRefs.current[pageIdx] = ref; }}
                     collapsable={false}
-                    style={[styles.invoiceCaptureCard, { marginBottom: 20 }]}
+                    style={[styles.invoiceCaptureCard, { marginBottom: 20 }, isInfoPage ? { height: Math.round((width - 48) * 16 / 9) } : {}]}
                   >
                     <LinearGradient
                       colors={["#1E1B4B", "#312E81"]}
@@ -5438,11 +5485,20 @@ export default function LatestOrdersScreen() {
         animationType="slide"
         presentationStyle="fullScreen"
         onRequestClose={() => {
-          if (inboxSelectedConv) {
+          if (inboxOrderMode) {
+            setInboxOrderMode(false);
+            setInboxOrderStep(0);
+          } else if (inboxSelectedConv) {
             setInboxSelectedConv(null);
             setInboxMessages([]);
+            setInboxSelectedImages([]);
           } else if (inboxSelectedPage) {
-            setInboxSelectedPage(null);
+            if (!currentUser?.isAdmin && currentUser?.assignedPageId) {
+              setInboxSelectedPage(null);
+              setInboxModalVisible(false);
+            } else {
+              setInboxSelectedPage(null);
+            }
           } else {
             setInboxModalVisible(false);
           }
@@ -5459,11 +5515,22 @@ export default function LatestOrdersScreen() {
               <Pressable
                 onPress={() => {
                   haptic();
-                  if (inboxSelectedConv) {
+                  if (inboxOrderMode) {
+                    setInboxOrderMode(false);
+                    setInboxOrderStep(0);
+                  } else if (inboxSelectedConv) {
                     setInboxSelectedConv(null);
                     setInboxMessages([]);
+                    setInboxSelectedImages([]);
+                    setInboxOrderMode(false);
+                    setInboxOrderStep(0);
                   } else if (inboxSelectedPage) {
-                    setInboxSelectedPage(null);
+                    if (!currentUser?.isAdmin && currentUser?.assignedPageId) {
+                      setInboxSelectedPage(null);
+                      setInboxModalVisible(false);
+                    } else {
+                      setInboxSelectedPage(null);
+                    }
                   } else {
                     setInboxModalVisible(false);
                   }
@@ -5523,7 +5590,7 @@ export default function LatestOrdersScreen() {
               );
             }
 
-            if (!isAdmin && assignedPage) {
+            if (!isAdmin && assignedPage && !inboxSelectedPage) {
               setTimeout(() => setInboxSelectedPage(assignedPage), 0);
               return null;
             }
@@ -7306,5 +7373,12 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     justifyContent: "center",
     alignItems: "center",
+  },
+  inboxOrderBar: {
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.2)",
+  },
+  inboxOrderPanel: {
+    borderTopWidth: 1,
   },
 });
